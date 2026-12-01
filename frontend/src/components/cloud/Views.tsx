@@ -635,15 +635,7 @@ export function RecommendationsView() {
           <article className="surface recommendation-card" key={r.id}>
             <div className="rec-card-top">
               <div className="rec-icon"><Lightbulb size={19}/></div>
-              <span className="flex gap-1.5 items-center flex-wrap justify-end">
-                {r.triggered_rules && r.triggered_rules.length > 1 && (
-                  <span
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                    title={r.triggered_rules.map(tr => `${tr.rule_name} (${money(tr.savings)}/mo)`).join(' · ')}
-                  >
-                    {r.triggered_rules.length} rules
-                  </span>
-                )}
+              <span className="flex gap-1.5 items-center">
                 <StatusPill status={statusOf(r.id)}/>
                 <span className={cn('priority-pill',`priority-${r.priority.toLowerCase()}`)}>{r.priority} priority</span>
               </span>
@@ -663,7 +655,15 @@ export function RecommendationsView() {
               </div>
             </div>
             <p className="rec-problem">{r.problem}</p>
-            <div className="rec-evidence"><span>EVIDENCE</span><p>{r.evidence}</p></div>
+            <div className="rec-evidence">
+              <span>EVIDENCE</span>
+              <p>{r.evidence}</p>
+              {r.triggered_rules && r.triggered_rules.length > 1 && (
+                <small className="block mt-1.5 text-[10px] text-muted-foreground">
+                  Also matched: {r.triggered_rules.filter(tr => !r.title.startsWith(tr.rule_name)).map(tr => tr.rule_name).join(', ')}
+                </small>
+              )}
+            </div>
             <div className="rec-card-bottom">
               <div><small>POTENTIAL SAVINGS</small><strong>{money(r.savings)}<span>/mo</span></strong></div>
               <div className="confidence"><small>CONFIDENCE</small><strong>{r.confidence}%</strong></div>
