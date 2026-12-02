@@ -70,7 +70,7 @@ export function ApprovalDrawer({ item, status, audit, onClose, onDecision }: Pro
             <div className="drawer-section">
               <h3>How this was detected</h3>
               <ul className="space-y-2 text-sm">
-                <li className="flex justify-between gap-3"><span className="text-muted-foreground">Policy check</span><span className="font-mono text-xs">{meta.rule}</span></li>
+                <li className="flex justify-between gap-3"><span className="text-muted-foreground">Detection source</span><span className="font-mono text-xs">{meta.rule}</span></li>
                 <li className="flex justify-between gap-3"><span className="text-muted-foreground">Usage model</span><span className="text-right">{meta.mlSignal}</span></li>
                 <li className="flex justify-between gap-3"><span className="text-muted-foreground">Ranking score</span><span>{meta.rankScore}/100 · {item.confidence}% confidence</span></li>
               </ul>

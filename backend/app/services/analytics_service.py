@@ -133,19 +133,19 @@ def format_evidence_summary(finding: Dict[str, Any]) -> str:
             if op in ["gt", "gte"] and (thresh == 0.0 or thresh == 0):
                 continue
             rule_metrics_mentioned.add("cpu")
-            parts.append(f"Avg CPU: {actual}% (rule threshold: {op_sym} {thresh}%)")
+            parts.append(f"Avg CPU: {actual}% (benchmark: {op_sym} {thresh}%)")
         elif "memory" in field:
             if op in ["gt", "gte"] and (thresh == 0.0 or thresh == 0):
                 continue
             rule_metrics_mentioned.add("memory")
-            parts.append(f"Avg Memory: {actual}% (rule threshold: {op_sym} {thresh}%)")
+            parts.append(f"Avg Memory: {actual}% (benchmark: {op_sym} {thresh}%)")
         elif "cost" in field:
             if field == "cost.currency":
                 continue
             try:
-                parts.append(f"Monthly Cost: ${float(actual):,.2f} (rule threshold: {op_sym} ${float(thresh):,.2f})")
+                parts.append(f"Monthly Cost: ${float(actual):,.2f} (benchmark: {op_sym} ${float(thresh):,.2f})")
             except (ValueError, TypeError):
-                parts.append(f"Cost: {actual} (threshold: {op_sym} {thresh})")
+                parts.append(f"Cost: {actual} (benchmark: {op_sym} {thresh})")
         elif "volume_type" in field or "status" in field:
             parts.append(f"Volume State: {actual}")
 
@@ -180,7 +180,23 @@ def format_evidence_summary(finding: Dict[str, Any]) -> str:
     if lookback:
         parts.append(f"Lookback window: {lookback}")
 
-    return " | ".join(parts) if parts else (ev.get("explanation") or "Satisfied rule evaluation criteria.")
+    return " | ".join(parts) if parts else format_user_friendly_explanation(ev.get("explanation", ""))
+
+def format_user_friendly_explanation(raw_text: str) -> str:
+    """Strip internal rule-engine phrasing from stored explanations for end-user readability."""
+    text = str(raw_text or "").strip()
+    if not text:
+        return "Usage and cost telemetry indicate an optimization opportunity."
+    marker = "satisfied rule criteria:"
+    if marker in text:
+        text = text.split(marker, 1)[1].strip()
+    for prefix in ("Flags a ", "Flags an ", "Flags ", "flags a ", "flags an ", "flags "):
+        if text.startswith(prefix):
+            text = text[len(prefix):].strip()
+            break
+    if text:
+        text = text[0].upper() + text[1:]
+    return text or "Usage and cost telemetry indicate an optimization opportunity."
 
 class AnalyticsService:
 
@@ -285,7 +301,7 @@ class AnalyticsService:
             savings_m = float(f.get("savings", {}).get("monthly", 0.0))
             cost_m = float(f.get("cost", {}).get("monthly", 0.0) or f.get("evidence", {}).get("monthly_cost", 0.0))
             ev = f.get("evidence", {})
-            explanation = ev.get("explanation") or f"Satisfied rule criteria for {rule_id}"
+            explanation = format_user_friendly_explanation(ev.get("explanation", ""))
             rule_name = ev.get("rule_name") or rule_id
             severity = f.get("severity", "medium").capitalize()
             priority = "High" if severity == "High" else "Medium"

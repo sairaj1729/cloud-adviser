@@ -679,12 +679,12 @@ export function RecommendationsView() {
   return <div className="view-stack">
     <div className="rec-feature">
       <div className="rec-feature-content">
-        <div className="rec-feature-eyebrow"><ShieldCheck size={14}/> {filter === 'All' ? 'MULTI-CLOUD' : filter} RULE ENGINE FINDINGS</div>
+        <div className="rec-feature-eyebrow"><ShieldCheck size={14}/> {filter === 'All' ? 'MULTI-CLOUD' : filter} COST OPTIMIZATION INSIGHTS</div>
         <strong>{money(total)}<span>/mo</span></strong>
-        <p>in potential savings detected by policy and rule-engine criteria across {filter === 'All' ? 'cloud' : filter} infrastructure</p>
+        <p>in potential monthly savings identified across your {filter === 'All' ? 'cloud' : filter} infrastructure</p>
         <div className="rec-feature-meta">
           <span><Check size={14}/> {cloudItems.length} actionable {filter === 'All' ? '' : filter + ' '}recommendations</span>
-          <span><ShieldCheck size={14}/> Deterministic policy evidence</span>
+          <span><ShieldCheck size={14}/> Verified usage &amp; billing metrics</span>
         </div>
       </div>
       <div className="rec-feature-art" aria-hidden="true">
@@ -753,7 +753,7 @@ export function RecommendationsView() {
               <p>{r.evidence}</p>
               {r.triggered_rules && r.triggered_rules.length > 1 && (
                 <small className="block mt-1.5 text-[10px] text-muted-foreground">
-                  Also matched: {r.triggered_rules.filter(tr => !r.title.startsWith(tr.rule_name)).map(tr => tr.rule_name).join(', ')}
+                  Additional insight: {r.triggered_rules.filter(tr => !r.title.startsWith(tr.rule_name)).map(tr => tr.rule_name).join(', ')}
                 </small>
               )}
             </div>
@@ -785,7 +785,7 @@ export function RecommendationsView() {
     <Sheet open={!!selected} onOpenChange={open=>!open&&setSelected(null)}>
       <SheetContent className="detail-drawer overflow-y-auto w-full sm:max-w-[480px]">
         <SheetHeader>
-          <div className="drawer-kicker">RULE ENGINE FINDING</div>
+          <div className="drawer-kicker">OPTIMIZATION DETAILS</div>
           <SheetTitle>{selected?.title}</SheetTitle>
           <SheetDescription>
             {selected?.resource} · <span className="text-foreground font-medium">{selected ? `${getServiceForRecommendation(selected)} (${getCategoryForRecommendation(selected)})` : 'Service'}</span> · {selected?.provider}
@@ -829,9 +829,9 @@ export function RecommendationsView() {
 
           {selected.triggered_rules && selected.triggered_rules.length > 1 && (
             <div className="drawer-section">
-              <h3>All Violated Policies ({selected.triggered_rules.length})</h3>
+              <h3>Related Insights ({selected.triggered_rules.length})</h3>
               <p className="text-[11px] text-muted-foreground mt-1 mb-2">
-                This resource matched multiple rules. Net savings ({money(selected.savings)}/mo) uses the highest-impact policy to avoid double-counting.
+                Multiple optimization signals were found for this resource. Net savings ({money(selected.savings)}/mo) reflects the highest-impact option to avoid double-counting.
               </p>
               <div className="space-y-2">
                 {selected.triggered_rules.map((tr, idx) => (
@@ -841,8 +841,8 @@ export function RecommendationsView() {
                       <span className="font-mono text-[11px] text-emerald-400 font-semibold shrink-0">{money(tr.savings)}/mo</span>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span className="font-mono">{tr.rule_id}</span>
-                      <span>{tr.severity} priority</span>
+                      <span>{tr.problem || tr.action}</span>
+                      <span className="shrink-0 ml-2">{tr.severity} priority</span>
                     </div>
                   </div>
                 ))}
