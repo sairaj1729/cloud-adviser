@@ -677,23 +677,6 @@ export function RecommendationsView() {
   const total = cloudItems.reduce((n,r) => n + r.savings, 0);
 
   return <div className="view-stack">
-    {/* Dedicated AI Recommendations Hub Referral Banner */}
-    <div className="flex items-center justify-between p-3.5 rounded-xl border border-primary/25 bg-primary/5 text-xs text-foreground">
-      <div className="flex items-center gap-3">
-        <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0"><Sparkles size={16} /></span>
-        <div>
-          <strong className="font-semibold text-primary text-xs">Autonomous Multi-Cloud AI Fleet Analysis</strong>
-          <p className="text-muted-foreground text-[11px] mt-0.5">Looking for deep LLM rightsizing, target SKU transitions, and automated CLI runbooks? Visit the dedicated AI Recommendations page.</p>
-        </div>
-      </div>
-      <Button asChild size="sm" variant="outline" className="gap-1.5 border-primary/30 text-primary hover:bg-primary/10 shrink-0 text-xs">
-        <Link to="/ai-recommendations">
-          <span>Open AI Hub</span>
-          <ArrowRight size={13} />
-        </Link>
-      </Button>
-    </div>
-
     <div className="rec-feature">
       <div className="rec-feature-content">
         <div className="rec-feature-eyebrow"><ShieldCheck size={14}/> {filter === 'All' ? 'MULTI-CLOUD' : filter} RULE ENGINE FINDINGS</div>
