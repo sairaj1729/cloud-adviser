@@ -271,7 +271,6 @@ class AnalyticsService:
             logger.warning(f"Could not pre-fetch ai_recommendations: {e}")
 
         recommendations_by_res: Dict[str, Dict[str, Any]] = {}
-        underutilized = []
         unused_services = []
 
         for f in findings:
@@ -366,38 +365,78 @@ class AnalyticsService:
                     "history": [round(cost_m * 1.05, 1), round(cost_m * 1.03, 1), round(cost_m, 1), round(cost_m, 1), round(cost_m, 1), round(cost_m, 1)]
                 })
 
-            if rec_type == "RIGHTSIZING_REVIEW" or "001" in rule_id:
-                metrics = f.get("metrics", {})
-                cpu_val = float(metrics.get("cpu_average") or 12.0)
-                if cpu_val == 12.0:
-                    cond_evals = ev.get("condition_evaluations", [])
-                    for ce in cond_evals:
-                        if "cpu" in ce.get("field", ""):
-                            cpu_val = float(ce.get("actual_value") or 12.0)
-                            break
-                mem_val = float(metrics.get("memory_average") or (cpu_val * 1.8 + 6))
-                conf = f.get("configuration", {})
-                sku = conf.get("instance_type") or conf.get("machine_type") or conf.get("vm_size") or conf.get("instance_class") or conf.get("tier") or conf.get("node_pool") or "Standard"
-                underutilized.append({
-                    "id": fid,
-                    "name": rname,
-                    "provider": prov,
-                    "service": f"{sname} · {sku}",
-                    "resource_type": rtype,
-                    "category": cat_name,
-                    "cpu": round(cpu_val, 1),
-                    "memory": round(mem_val, 1),
-                    "cost": round(cost_m, 2),
-                    "savings": round(savings_m, 2),
-                    "recommendation": action,
-                    "instanceType": sku
-                })
-
         recommendations = sorted(
             recommendations_by_res.values(),
             key=lambda x: x["savings"],
             reverse=True
         )
+
+        # Build fleet-wide utilization list across ALL utilization bands (idle, underutilized, optimal, high load)
+        utilization_by_res: Dict[str, Dict[str, Any]] = {}
+        sorted_items = sorted(
+            items,
+            key=lambda it: float(it.get("cost", {}).get("monthly", 0.0) or 0.0),
+            reverse=True,
+        )
+        for item in sorted_items:
+            metrics = item.get("metrics") or {}
+            if "cpu_average" not in metrics and "memory_average" not in metrics:
+                continue
+            res_id_val = item.get("resource_id") or item.get("name") or str(item.get("_id", ""))
+            if not res_id_val or res_id_val in utilization_by_res:
+                continue
+
+            raw_prov = str(item.get("provider", "aws")).upper()
+            prov = "AWS" if raw_prov == "AWS" else "Azure" if raw_prov == "AZURE" else "GCP"
+            rname = item.get("name") or item.get("resource_name") or res_id_val
+            rtype = item.get("resource_type", "compute_instance")
+            sname = get_service_name(rtype, prov)
+            cat_name = get_category_name(rtype)
+            conf = item.get("configuration") or {}
+            sku = (
+                conf.get("instance_type")
+                or conf.get("machine_type")
+                or conf.get("vm_size")
+                or conf.get("instance_class")
+                or conf.get("tier")
+                or conf.get("node_pool")
+                or "Standard"
+            )
+            cpu_val = round(float(metrics.get("cpu_average") or 0.0), 1)
+            mem_val = round(float(metrics.get("memory_average") or (cpu_val * 1.6 + 8 if cpu_val > 0 else 0.0)), 1)
+            cost_m = round(float(item.get("cost", {}).get("monthly", 0.0) or 0.0), 2)
+
+            rec_match = recommendations_by_res.get(res_id_val)
+            savings_m = rec_match["savings"] if rec_match else 0.0
+            if rec_match:
+                rec_text = rec_match["action"]
+            elif max(cpu_val, mem_val) >= 85.0:
+                rec_text = "High sustained utilization — monitor peak load and consider scaling up."
+            elif max(cpu_val, mem_val) >= 75.0:
+                rec_text = "Elevated utilization — ensure autoscaling headroom is configured."
+            elif cpu_val < 10.0:
+                rec_text = "Near-zero activity — verify whether this resource can be stopped or decommissioned."
+            else:
+                rec_text = "Utilization is within the optimal target band — no action required."
+
+            utilization_by_res[res_id_val] = {
+                "id": str(item.get("_id", res_id_val)),
+                "name": rname,
+                "provider": prov,
+                "service": f"{sname} · {sku}",
+                "resource_type": rtype,
+                "category": cat_name,
+                "cpu": cpu_val,
+                "memory": mem_val,
+                "cost": cost_m,
+                "savings": round(savings_m, 2),
+                "recommendation": rec_text,
+                "instanceType": sku,
+            }
+            if len(utilization_by_res) >= 300:
+                break
+
+        underutilized = list(utilization_by_res.values())
 
         # 4. Format Services by Provider
         services_formatted = {}

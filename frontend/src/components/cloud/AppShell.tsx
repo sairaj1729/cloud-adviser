@@ -43,7 +43,7 @@ const links = [
   {label:'Dashboard', to:'/', icon:LayoutDashboard},
   {label:'Cost Usage', to:'/cost-usage', icon:Wallet},
   {label:'Unused Services', to:'/unused-services', icon:Search},
-  {label:'Low Utilization', to:'/low-utilization', icon:Gauge},
+  {label:'Utilization', to:'/low-utilization', icon:Gauge},
   {label:'Recommendations', to:'/recommendations', icon:Lightbulb},
   {label:'AI Recommendations', to:'/ai-recommendations', icon:Sparkles},
   {label:'Account', to:'/account', icon:UserRound},
@@ -53,7 +53,7 @@ const pageDescriptions: Record<string,string> = {
   '/':'Your cloud spend, in focus.',
   '/cost-usage':'Explore where your cloud budget goes.',
   '/unused-services':'Spot services that may no longer be needed.',
-  '/low-utilization':'Find capacity that can work harder.',
+  '/low-utilization':'Monitor fleet-wide CPU & memory utilization across all capacity bands.',
   '/recommendations':'Clear next steps to reduce cloud spend.',
   '/ai-recommendations':'LLM-driven fleet rightsizing, SKU transitions, and automated CLI runbooks.',
   '/account':'Your workspace and cloud connections.'

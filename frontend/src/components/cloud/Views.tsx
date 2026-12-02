@@ -453,6 +453,10 @@ export function UtilizationView() {
  const {cloud,setCloud,isFetching}=useCloudApp();
  const [query,setQuery]=useState('');
  const [filter,setFilter]=useState<string>(cloud);
+ const [utilBand, setUtilBand] = useState<'all' | 'lt10' | 'lt25' | 'opt' | 'gt75' | 'gt85' | 'custom'>('all');
+ const [customMetric, setCustomMetric] = useState<'cpu' | 'memory' | 'peak'>('cpu');
+ const [customMin, setCustomMin] = useState<string>('0');
+ const [customMax, setCustomMax] = useState<string>('100');
  const [page,setPage]=useState(1);
  const [selected,setSelected]=useState<Resource|null>(null);
 
@@ -471,11 +475,47 @@ export function UtilizationView() {
    }
  };
 
+ const onBandChange = (band: typeof utilBand) => {
+   setUtilBand(band);
+   setPage(1);
+ };
+
+ const getUtilStatus = (cpu: number) => {
+   if (cpu < 10) return { label: 'Idle', cls: 'bg-rose-500/10 text-rose-400 border-rose-500/20' };
+   if (cpu < 25) return { label: 'Underutilized', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
+   if (cpu <= 75) return { label: 'Optimal', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+   if (cpu <= 85) return { label: 'High Load', cls: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' };
+   return { label: 'Critical', cls: 'bg-rose-500/15 text-rose-400 border-rose-500/30' };
+ };
+
  const cloudItems = resources.filter(x => (filter === 'All' ? true : x.provider === filter));
- const rows = cloudItems.filter(x => `${x.name} ${x.service}`.toLowerCase().includes(query.toLowerCase()));
- const totalSavings = cloudItems.reduce((a,b) => a + b.savings, 0);
+ const bandFiltered = cloudItems.filter(x => {
+   if (utilBand === 'all') return true;
+   if (utilBand === 'lt10') return x.cpu < 10;
+   if (utilBand === 'lt25') return x.cpu < 25;
+   if (utilBand === 'opt') return x.cpu >= 25 && x.cpu <= 75;
+   if (utilBand === 'gt75') return x.cpu > 75;
+   if (utilBand === 'gt85') return x.cpu > 85;
+   const val = customMetric === 'cpu' ? x.cpu : customMetric === 'memory' ? x.memory : Math.max(x.cpu, x.memory);
+   const minV = customMin.trim() === '' ? 0 : Number(customMin);
+   const maxV = customMax.trim() === '' ? 100 : Number(customMax);
+   return val >= (Number.isNaN(minV) ? 0 : minV) && val <= (Number.isNaN(maxV) ? 100 : maxV);
+ });
+ const rows = bandFiltered.filter(x => `${x.name} ${x.service} ${x.category || ''}`.toLowerCase().includes(query.toLowerCase()));
+ const totalSavings = rows.reduce((a,b) => a + b.savings, 0);
+ const avgCpu = rows.length ? Math.round(rows.reduce((a, b) => a + b.cpu, 0) / rows.length) : 0;
  const activeProvider = (filter === 'All' ? cloud : filter) as CloudType;
  const activeColor = providerMeta[activeProvider]?.color ?? 'var(--primary)';
+
+ const bandOptions: Array<{ id: typeof utilBand; label: string }> = [
+   { id: 'all', label: 'All' },
+   { id: 'lt10', label: 'Idle (< 10%)' },
+   { id: 'lt25', label: 'Low (< 25%)' },
+   { id: 'opt', label: 'Optimal (25–75%)' },
+   { id: 'gt75', label: 'High (> 75%)' },
+   { id: 'gt85', label: 'Critical (> 85%)' },
+   { id: 'custom', label: 'Custom' },
+ ];
 
  return <div className="view-stack">
    <div className="util-top">
@@ -486,28 +526,98 @@ export function UtilizationView() {
      <div className="surface util-insight">
        <span className="summary-icon green"><TrendingDown size={22}/></span>
        <div>
-         <span className="overline">{filter === 'All' ? 'ALL' : filter} POTENTIAL SAVINGS</span>
-         <strong>{money(totalSavings)}<small>/month</small></strong>
-         <p>Across {cloudItems.length} {filter === 'All' ? '' : filter + ' '}resources with consistently low utilization.</p>
+         <span className="overline">{filter === 'All' ? 'ALL' : filter} FLEET SUMMARY</span>
+         <strong>{totalSavings > 0 ? money(totalSavings) : `${avgCpu}% avg CPU`}{totalSavings > 0 && <small>/month</small>}</strong>
+         <p>
+           Showing {rows.length} {filter === 'All' ? '' : filter + ' '}resources
+           {totalSavings > 0 ? ` with ${avgCpu}% avg CPU and recoverable rightsizing savings.` : ` matching the selected utilization threshold.`}
+         </p>
        </div>
-       <span className="util-insight-bottom"><ShieldCheck size={15}/> Estimates require validation before changes.</span>
+       <span className="util-insight-bottom"><ShieldCheck size={15}/> Includes idle, optimal, and high-load workloads.</span>
      </div>
    </div>
    <section className="surface table-surface">
-     <SectionHeading title={`Underutilized ${filter === 'All' ? 'cloud' : filter} resources`} detail={`Capacity in ${filter === 'All' ? 'your cloud accounts' : filter} that may be larger than needed`} action={<span className="count-tag">{rows.length} RESOURCES</span>}/>
+     <SectionHeading title={`${filter === 'All' ? 'Multi-Cloud' : filter} fleet utilization`} detail={`Inspect CPU and memory load across all ${filter === 'All' ? 'cloud' : filter} capacity bands`} action={<span className="count-tag">{rows.length} RESOURCES</span>}/>
+
+     <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3" role="group" aria-label="Utilization threshold filter">
+       {bandOptions.map(opt => (
+         <Button
+           key={opt.id}
+           size="sm"
+           variant={utilBand === opt.id ? 'secondary' : 'ghost'}
+           onClick={() => onBandChange(opt.id)}
+           className="h-7 text-xs px-2.5"
+         >
+           {opt.label}
+         </Button>
+       ))}
+     </div>
+
+     {utilBand === 'custom' && (
+       <div className="flex flex-wrap items-center gap-3 px-4 pb-3 text-xs">
+         <div className="flex items-center gap-1.5">
+           <span className="text-muted-foreground font-medium">Metric:</span>
+           <Select value={customMetric} onValueChange={v => { setCustomMetric(v as any); setPage(1); }}>
+             <SelectTrigger className="h-8 w-[130px] text-xs"><SelectValue /></SelectTrigger>
+             <SelectContent>
+               <SelectItem value="cpu">CPU %</SelectItem>
+               <SelectItem value="memory">Memory %</SelectItem>
+               <SelectItem value="peak">Peak (Max %)</SelectItem>
+             </SelectContent>
+           </Select>
+         </div>
+         <div className="flex items-center gap-1.5">
+           <span className="text-muted-foreground font-medium">Min %:</span>
+           <Input
+             type="number"
+             min={0}
+             max={100}
+             value={customMin}
+             onChange={e => { setCustomMin(e.target.value); setPage(1); }}
+             className="h-8 w-20 text-xs"
+           />
+         </div>
+         <div className="flex items-center gap-1.5">
+           <span className="text-muted-foreground font-medium">Max %:</span>
+           <Input
+             type="number"
+             min={0}
+             max={100}
+             value={customMax}
+             onChange={e => { setCustomMax(e.target.value); setPage(1); }}
+             className="h-8 w-20 text-xs"
+           />
+         </div>
+       </div>
+     )}
+
      <TableControls query={query} setQuery={v=>{setQuery(v);setPage(1)}} filter={filter} setFilter={onFilterChange} filters={['All','AWS','Azure','GCP']}/>
      <div className="table-scroll">
        <table>
          <thead>
-           <tr><th>RESOURCE</th><th>PROVIDER</th><th>CPU</th><th>MEMORY</th><th>COST</th><th>EST. SAVINGS</th><th></th></tr>
+           <tr><th>RESOURCE</th><th>PROVIDER</th><th>STATUS</th><th>CPU</th><th>MEMORY</th><th>COST</th><th>EST. SAVINGS</th><th></th></tr>
          </thead>
          <tbody>
-           {rows.slice((page-1)*5,page*5).map(x=><tr key={x.id} className="clickable-row" onClick={()=>setSelected(x)}><td><strong className="text-foreground font-medium block">{x.name}</strong><small className="flex items-center gap-1.5">{x.service}{x.category && <span className="text-[10px] bg-secondary/80 text-muted-foreground px-1.5 py-0.2 rounded border border-border font-medium">{x.category}</span>}</small></td><td><ProviderBadge provider={x.provider}/></td><td><span className="metric-with-bar">{x.cpu}%<i><b style={{width:`${x.cpu}%`}}/></i></span></td><td><span className="metric-with-bar">{x.memory}%<i><b style={{width:`${x.memory}%`}}/></i></span></td><td className="text-foreground">{money(x.cost)}</td><td className="text-success font-semibold">{money(x.savings)}/mo</td><td><Button variant="ghost" size="icon" aria-label={`View ${x.name}`} onClick={e=>{e.stopPropagation();setSelected(x)}}><ArrowRight size={16}/></Button></td></tr>)}
+           {rows.slice((page-1)*8,page*8).map(x=>{
+             const st = getUtilStatus(x.cpu);
+             return (
+               <tr key={x.id} className="clickable-row" onClick={()=>setSelected(x)}>
+                 <td><strong className="text-foreground font-medium block">{x.name}</strong><small className="flex items-center gap-1.5">{x.service}{x.category && <span className="text-[10px] bg-secondary/80 text-muted-foreground px-1.5 py-0.2 rounded border border-border font-medium">{x.category}</span>}</small></td>
+                 <td><ProviderBadge provider={x.provider}/></td>
+                 <td><span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap', st.cls)}>{st.label}</span></td>
+                 <td><span className="metric-with-bar">{x.cpu}%<i><b style={{width:`${Math.min(100, x.cpu)}%`}}/></i></span></td>
+                 <td><span className="metric-with-bar">{x.memory}%<i><b style={{width:`${Math.min(100, x.memory)}%`}}/></i></span></td>
+                 <td className="text-foreground">{money(x.cost)}</td>
+                 <td className={x.savings > 0 ? 'text-success font-semibold' : 'text-muted-foreground'}>{x.savings > 0 ? `${money(x.savings)}/mo` : '—'}</td>
+                 <td><Button variant="ghost" size="icon" aria-label={`View ${x.name}`} onClick={e=>{e.stopPropagation();setSelected(x)}}><ArrowRight size={16}/></Button></td>
+               </tr>
+             );
+           })}
          </tbody>
        </table>
-       {!rows.length&&<Empty text={`No underutilized resources found for ${filter === 'All' ? 'your filters' : filter}.`}/>}
+       {!rows.length&&<Empty text={`No resources matched the selected utilization filter.`}/>}
      </div>
-     <Pager page={page} setPage={setPage} total={rows.length}/>
+     <Pager page={page} setPage={setPage} total={rows.length} pageSize={8}/>
    </section>
    <Sheet open={!!selected} onOpenChange={open=>!open&&setSelected(null)}>
      <SheetContent className="detail-drawer overflow-y-auto w-full sm:max-w-[480px]">
