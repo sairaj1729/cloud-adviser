@@ -485,7 +485,7 @@ export function UtilizationView() {
    if (cpu < 25) return { label: 'Underutilized', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
    if (cpu <= 75) return { label: 'Optimal', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
    if (cpu <= 85) return { label: 'High Load', cls: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' };
-   return { label: 'Critical', cls: 'bg-rose-500/15 text-rose-400 border-rose-500/30' };
+   return { label: 'Overutilized', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' };
  };
 
  const cloudItems = resources.filter(x => (filter === 'All' ? true : x.provider === filter));
@@ -513,7 +513,7 @@ export function UtilizationView() {
    { id: 'lt25', label: 'Low (< 25%)' },
    { id: 'opt', label: 'Optimal (25–75%)' },
    { id: 'gt75', label: 'High (> 75%)' },
-   { id: 'gt85', label: 'Critical (> 85%)' },
+   { id: 'gt85', label: 'Overutilized (> 85%)' },
    { id: 'custom', label: 'Custom' },
  ];
 
