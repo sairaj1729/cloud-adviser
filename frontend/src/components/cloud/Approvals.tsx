@@ -104,7 +104,7 @@ export function ApprovalDrawer({ item, status, audit, onClose, onDecision }: Pro
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              <Button onClick={() => decide('Approved', 'Approved for execution')}><Check size={15} /> Approve</Button>
+              <Button onClick={() => decide('Approved', 'Approved for tracking')}><Check size={15} /> Approve</Button>
               <Button variant="outline" onClick={() => decide('Scheduled', 'Scheduled for Sunday 02:00 UTC maintenance window')}><CalendarClock size={15} /> Schedule</Button>
               <Button variant="outline" onClick={() => setMode(mode === 'snooze' ? 'none' : 'snooze')}><Clock3 size={15} /> Snooze</Button>
               <Button variant="outline" className="text-destructive" onClick={() => setMode(mode === 'reject' ? 'none' : 'reject')}><X size={15} /> Reject</Button>
@@ -118,7 +118,7 @@ export function ApprovalDrawer({ item, status, audit, onClose, onDecision }: Pro
                 ))}
               </ol>
             </div>
-            <div className="drawer-note"><ShieldCheck size={15} className="shrink-0 text-primary" /> Approval records are preserved in the audit log and applied during scheduled maintenance windows.</div>
+            <div className="drawer-note"><ShieldCheck size={15} className="shrink-0 text-primary" /> Approval records are saved for audit tracking only; actual cloud changes must be performed manually outside this monitoring tool.</div>
           </div>
         )}
       </SheetContent>
