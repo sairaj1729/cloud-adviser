@@ -2,9 +2,19 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, R
 import { useDataset } from './AppShell';
 import { money, type Cloud, type Service, type Period } from '@/mockData/cloud';
 const tipStyle = { background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--foreground)', boxShadow: '0 15px 35px rgba(0,0,0,.25)', fontSize: 12 };
-export function MultiCloudTrendChart() {
+export function MultiCloudTrendChart({ range = '12M', from = '2026-01-01', to = '2026-12-31' }: { range?: '3M' | '6M' | '12M' | 'Custom'; from?: string; to?: string }) {
   const { trend } = useDataset();
-  const chartData = trend || [];
+  const all = trend || [];
+  const chartData = range === '3M'
+    ? all.slice(-3)
+    : range === '6M'
+      ? all.slice(-6)
+      : range === 'Custom'
+        ? all.filter((_, i) => {
+            const date = `2026-${String(i + 1).padStart(2, '0')}-01`;
+            return date >= from && date <= to;
+          })
+        : all;
   return (
     <div className="h-[265px] w-full sm:h-[300px]">
       <ResponsiveContainer width="100%" height="100%">

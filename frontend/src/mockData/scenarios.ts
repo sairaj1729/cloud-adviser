@@ -56,6 +56,18 @@ export type ExecutiveSummary = {
   unusedCost: number;
   utilizationCount: number;
   aiRecommendationsCount: number;
+  anomalyCount?: number;
+  anomalies?: Array<{
+    resource_id: string;
+    name: string;
+    provider: string;
+    service: string;
+    category: string;
+    cost: number;
+    peerAvg: number;
+    spikeMultiplier: number;
+  }>;
+  lastSyncedAt?: string;
   providerSavings: Record<string, number>;
   categoryBreakdown: Array<{
     category: string;

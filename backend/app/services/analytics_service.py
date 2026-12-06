@@ -245,6 +245,8 @@ class AnalyticsService:
         services_by_prov = defaultdict(lambda: defaultdict(float))
         category_costs: Dict[str, float] = defaultdict(float)
         category_counts: Dict[str, int] = defaultdict(int)
+        type_costs: Dict[str, List[float]] = defaultdict(list)
+        latest_sync_dt = None
 
         for item in items:
             raw_prov = item.get("provider", "aws").upper()
@@ -258,6 +260,20 @@ class AnalyticsService:
             cat_name = get_category_name(rtype)
             category_costs[cat_name] += cost
             category_counts[cat_name] += 1
+            if cost > 0:
+                type_costs[f"{prov}:{rtype}"].append(cost)
+            sync_val = item.get("last_synced_at")
+            if sync_val is not None:
+                try:
+                    if hasattr(sync_val, "isoformat"):
+                        dt_obj = sync_val
+                    else:
+                        from datetime import datetime
+                        dt_obj = datetime.fromisoformat(str(sync_val).replace("Z", "+00:00"))
+                    if latest_sync_dt is None or dt_obj > latest_sync_dt:
+                        latest_sync_dt = dt_obj
+                except Exception:
+                    pass
 
         # 3. Rule Evaluation & Findings Persistence:
         findings_count = await db.findings.count_documents({"user_id": target_user_id, "dataset_id": active_dataset_id})
@@ -559,6 +575,40 @@ class AnalyticsService:
             if not r.get("dataset_id") or r.get("dataset_id") == active_dataset_id
         ]
 
+        # Cost Spike Anomaly Detection: resources > 2.5x peer (provider + resource_type) average & > $100/mo
+        peer_avgs = {
+            k: (sum(v) / len(v)) for k, v in type_costs.items() if len(v) >= 3
+        }
+        anomalies_map: Dict[str, Dict[str, Any]] = {}
+        for item in items:
+            raw_prov = item.get("provider", "aws").upper()
+            prov = "AWS" if raw_prov == "AWS" else "Azure" if raw_prov == "AZURE" else "GCP"
+            rtype = item.get("resource_type", "compute_instance")
+            cost = float(item.get("cost", {}).get("monthly", 0.0) or 0.0)
+            peer_avg = peer_avgs.get(f"{prov}:{rtype}", 0.0)
+            if peer_avg > 0 and cost > max(peer_avg * 2.5, 100.0):
+                res_id_val = item.get("resource_id") or item.get("name") or str(item.get("_id", ""))
+                mult = round(cost / peer_avg, 1)
+                if res_id_val not in anomalies_map or cost > anomalies_map[res_id_val]["cost"]:
+                    anomalies_map[res_id_val] = {
+                        "resource_id": res_id_val,
+                        "name": item.get("name") or item.get("resource_name") or res_id_val,
+                        "provider": prov,
+                        "service": get_service_name(rtype, prov.upper()),
+                        "category": get_category_name(rtype),
+                        "cost": round(cost, 2),
+                        "peerAvg": round(peer_avg, 2),
+                        "spikeMultiplier": mult,
+                    }
+        anomalies_sorted = sorted(anomalies_map.values(), key=lambda x: x["spikeMultiplier"], reverse=True)
+
+        from datetime import datetime, timezone
+        last_synced_iso = (
+            latest_sync_dt.isoformat()
+            if latest_sync_dt is not None
+            else datetime.now(timezone.utc).isoformat()
+        )
+
         executive_summary = {
             "totalMonthlySpend": round(total_fleet_spend, 2),
             "annualizedSpend": round(total_fleet_spend * 12.0, 2),
@@ -571,6 +621,9 @@ class AnalyticsService:
             "unusedCost": round(sum(u.get("cost", 0.0) for u in unused_services), 2),
             "utilizationCount": len(underutilized),
             "aiRecommendationsCount": len(ai_recs_for_dataset),
+            "anomalyCount": len(anomalies_sorted),
+            "anomalies": anomalies_sorted[:5],
+            "lastSyncedAt": last_synced_iso,
             "providerSavings": {k: round(v, 2) for k, v in provider_savings.items()},
             "categoryBreakdown": category_breakdown,
         }

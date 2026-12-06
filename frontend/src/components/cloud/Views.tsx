@@ -378,8 +378,11 @@ export function RecommendationsViewSkeleton({ cloud }: { cloud: CloudType }) {
 export function DashboardView() {
   const dataset = useDataset();
   const { providerMeta, recommendations, executiveSummary } = dataset;
-  const { setCloud, isFetching, isLiveBackend, sync, syncing } = useCloudApp();
+  const { setCloud, isFetching, isLiveBackend, sync, syncing, lastSynced } = useCloudApp();
   const navigate = useNavigate();
+  const [trendRange, setTrendRange] = useState<'3M' | '6M' | '12M' | 'Custom'>('6M');
+  const [fromDate, setFromDate] = useState('2026-01-01');
+  const [toDate, setToDate] = useState('2026-12-31');
 
   if (isFetching) return <CostViewSkeleton dashboard cloud="AWS" />;
 
@@ -403,7 +406,12 @@ export function DashboardView() {
 
   const totalSpend = executiveSummary.totalMonthlySpend;
   const totalSavings = executiveSummary.totalPotentialSavings;
-  const wastePct = executiveSummary.wasteRatePct;
+  const savingOppPct = executiveSummary.wasteRatePct;
+  const anomalyCount = executiveSummary.anomalyCount ?? 0;
+  const anomalies = executiveSummary.anomalies ?? [];
+  const formattedSync = executiveSummary.lastSyncedAt
+    ? new Date(executiveSummary.lastSyncedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : lastSynced;
   const top5 = recommendations.slice(0, 5);
   const categories = executiveSummary.categoryBreakdown || [];
   const providersList: Array<{ key: CloudType; label: string; dotClass: string }> = [
@@ -419,6 +427,18 @@ export function DashboardView() {
 
   return (
     <div className="view-stack">
+      {/* Sync Status Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-emerald-400 inline-block" />
+          <span>Last synced: <strong className="text-foreground font-medium">{formattedSync}</strong></span>
+        </span>
+        <Button variant="ghost" size="sm" onClick={sync} disabled={syncing} className="h-7 text-xs gap-1.5">
+          <RefreshCw size={12} className={cn(syncing && 'animate-spin')} />
+          <span>{syncing ? 'Syncing...' : 'Sync now'}</span>
+        </Button>
+      </div>
+
       {/* 1. Top 4 Executive KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div className="surface kpi-card">
@@ -434,7 +454,7 @@ export function DashboardView() {
 
         <Link to="/recommendations" className="surface kpi-card hover:border-primary/40 transition-colors block">
           <div className="kpi-top">
-            <span>RECOVERABLE SAVINGS</span>
+            <span>IDENTIFIED SAVINGS</span>
             <span className="kpi-icon text-emerald-400"><TrendingDown size={17} /></span>
           </div>
           <div className="kpi-value text-emerald-400">{money(totalSavings)}<span className="text-xs font-normal text-muted-foreground">/mo</span></div>
@@ -445,44 +465,96 @@ export function DashboardView() {
 
         <div className="surface kpi-card">
           <div className="kpi-top">
-            <span>FLEET WASTE RATE</span>
+            <span>SAVING OPPORTUNITY %</span>
             <span className="kpi-icon"><Gauge size={17} /></span>
           </div>
-          <div className="kpi-value">{wastePct}%</div>
+          <div className="kpi-value">{savingOppPct}%</div>
           <div className="kpi-foot">
-            <span className={cn(wastePct > 15 ? 'text-amber-400' : 'text-emerald-400', 'font-medium')}>
-              {wastePct <= 10 ? 'Optimal efficiency (< 10%)' : 'Optimization opportunity (> 10%)'}
+            <span className="text-muted-foreground">
+              {executiveSummary.highPriorityCount} High priority · {executiveSummary.aiRecommendationsCount} AI runbooks
             </span>
           </div>
         </div>
 
-        <Link to="/ai-recommendations" className="surface kpi-card hover:border-primary/40 transition-colors block">
+        <div className="surface kpi-card">
           <div className="kpi-top">
-            <span>ACTIONABLE OPPORTUNITIES</span>
-            <span className="kpi-icon text-primary"><Sparkles size={17} /></span>
+            <span>COST ANOMALIES</span>
+            <span className={cn('kpi-icon', anomalyCount > 0 ? 'text-amber-400' : 'text-emerald-400')}>
+              <AlertTriangle size={17} />
+            </span>
           </div>
-          <div className="kpi-value">{executiveSummary.flaggedResources}</div>
+          <div className={cn('kpi-value', anomalyCount > 0 ? 'text-amber-400' : 'text-foreground')}>
+            {anomalyCount}
+          </div>
           <div className="kpi-foot">
-            <span className="text-muted-foreground">{executiveSummary.highPriorityCount} High priority · {executiveSummary.aiRecommendationsCount} AI runbooks</span>
+            <span className="text-muted-foreground">
+              {anomalyCount > 0 && anomalies[0]
+                ? `Top spike: ${anomalies[0].name} (${anomalies[0].spikeMultiplier}x peer avg)`
+                : 'No abnormal cost spikes detected'}
+            </span>
           </div>
-        </Link>
+        </div>
       </div>
+
+      {/* Cost Spike Alert Strip (when anomalies exist) */}
+      {anomalyCount > 0 && anomalies.length > 0 && (
+        <div className="surface p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs">
+            <AlertTriangle size={16} className="text-amber-400 shrink-0" />
+            <div>
+              <strong className="text-foreground font-semibold">{anomalyCount} Cost Spikes Detected</strong>
+              <span className="text-muted-foreground ml-2">
+                Highest outlier: <strong className="text-foreground">{anomalies[0].name}</strong> ({anomalies[0].provider} · {anomalies[0].service}) at{' '}
+                <strong className="text-amber-400">{money(anomalies[0].cost)}/mo</strong> ({anomalies[0].spikeMultiplier}x peer avg of {money(anomalies[0].peerAvg)})
+              </span>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" asChild className="h-7 text-xs border-amber-500/30 hover:bg-amber-500/10">
+            <Link to="/recommendations">Inspect Spikes</Link>
+          </Button>
+        </div>
+      )}
 
       {/* 2. Middle Row: Multi-Cloud Trend + Provider Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <section className="surface chart-surface lg:col-span-7">
           <SectionHeading
             title="Multi-cloud spend trend"
-            detail="Monthly spend trajectory across AWS, Azure, and GCP"
+            detail="Spend trajectory across AWS, Azure, and GCP"
             action={
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[var(--aws)] inline-block" />AWS</span>
-                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[var(--azure)] inline-block" />Azure</span>
-                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[var(--gcp)] inline-block" />GCP</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 bg-secondary/60 p-0.5 rounded-lg border border-border">
+                  {(['3M', '6M', '12M', 'Custom'] as const).map(r => (
+                    <Button
+                      key={r}
+                      size="sm"
+                      variant={trendRange === r ? 'secondary' : 'ghost'}
+                      onClick={() => setTrendRange(r)}
+                      className="h-6 text-[11px] px-2"
+                    >
+                      {r}
+                    </Button>
+                  ))}
+                </div>
+                <div className="hidden sm:flex items-center gap-2.5 text-xs text-muted-foreground ml-1">
+                  <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[var(--aws)] inline-block" />AWS</span>
+                  <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[var(--azure)] inline-block" />Azure</span>
+                  <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[var(--gcp)] inline-block" />GCP</span>
+                </div>
               </div>
             }
           />
-          <MultiCloudTrendChart />
+          {trendRange === 'Custom' && (
+            <div className="flex flex-wrap items-center gap-3 mb-3 text-xs">
+              <label className="flex items-center gap-1.5 text-muted-foreground">
+                From <Input type="date" value={fromDate} max={toDate} onChange={e => setFromDate(e.target.value)} className="h-7 w-36 text-xs" />
+              </label>
+              <label className="flex items-center gap-1.5 text-muted-foreground">
+                To <Input type="date" value={toDate} min={fromDate} onChange={e => setToDate(e.target.value)} className="h-7 w-36 text-xs" />
+              </label>
+            </div>
+          )}
+          <MultiCloudTrendChart range={trendRange} from={fromDate} to={toDate} />
         </section>
 
         <section className="surface p-5 rounded-xl border border-border lg:col-span-5 flex flex-col justify-between gap-3">
@@ -515,7 +587,7 @@ export function DashboardView() {
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>{meta.serviceCount} active services</span>
-                    <span className="text-emerald-400 font-medium">{money(pSavings)}/mo recoverable</span>
+                    <span className="text-emerald-400 font-medium">{money(pSavings)}/mo identified</span>
                   </div>
                 </button>
               );
@@ -578,7 +650,7 @@ export function DashboardView() {
         </section>
 
         <section className="surface p-5 rounded-xl border border-border lg:col-span-5 flex flex-col justify-between gap-3">
-          <SectionHeading title="Workload category breakdown" detail="Monthly spend & recoverable savings by category" />
+          <SectionHeading title="Workload category breakdown" detail="Monthly spend & identified savings by category" />
           <div className="space-y-3 flex-1">
             {categories.slice(0, 6).map(c => (
               <div key={c.category} className="space-y-1.5">

@@ -302,7 +302,8 @@ export function AppShell({children}: {children:ReactNode}) {
           }
           setIsLiveBackend(true);
           setHasLoadedBackend(true);
-          setLastSynced('Just now');
+          const syncIso = live.executiveSummary?.lastSyncedAt;
+          setLastSynced(syncIso ? new Date(syncIso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Just now');
         } else if (mounted) {
           setIsLiveBackend(false);
           setHasLoadedBackend(true);
