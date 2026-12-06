@@ -512,7 +512,7 @@ export function AppShell({children}: {children:ReactNode}) {
                   isSwitching={isLoading}
                   onSelectDataset={switchDataset}
                 />
-                <ProviderSelect/>
+                {path !== '/' && <ProviderSelect/>}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button size="icon" variant="ghost" aria-label="Notifications" onClick={()=>setNotice('You’re all caught up. No new notifications.')} className="relative text-muted-foreground">
