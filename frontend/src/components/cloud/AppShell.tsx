@@ -227,36 +227,12 @@ export function AppShell({children}: {children:ReactNode}) {
   const [syncing,setSyncing]=useState<boolean>(false);
   const [lastSynced,setLastSynced]=useState<string>('Connecting...');
   const [notice,setNotice]=useState<string|null>(null);
-  const [scenario,setScenarioState]=useState<ScenarioId>('bank_balanced');
-  const [dataset, setDataset] = useState<Dataset>(() => buildDataset('bank_balanced'));
+  const [scenario,setScenarioState]=useState<ScenarioId>('retail_2900');
+  const [dataset, setDataset] = useState<Dataset>(() => buildDataset('retail_2900'));
   const [hasLoadedBackend, setHasLoadedBackend] = useState<boolean>(false);
   const [isLiveBackend, setIsLiveBackend] = useState<boolean>(false);
 
   const [datasetsList, setDatasetsList] = useState<DatasetMeta[]>([
-    {
-      id: "bank_balanced",
-      name: "Global Bank Multi-Cloud",
-      domain: "Banking & FinTech",
-      description: "Tier-1 Global Bank (10,000 balanced assets across AWS, Azure, GCP)",
-      file: "bank_resources_aws_azure_gcp_balanced.json",
-      item_count: 10000,
-      icon: "Building2",
-      is_active: true,
-      loaded_resources: 10000,
-      generated_findings: 2820
-    },
-    {
-      id: "retail_balanced",
-      name: "Enterprise Retail Fleet",
-      domain: "Retail & E-Commerce",
-      description: "Enterprise Retail & Supply Chain (10,000 balanced assets across AWS, Azure, GCP)",
-      file: "retail_resources_aws_azure_gcp_balanced.json",
-      item_count: 10000,
-      icon: "ShoppingBag",
-      is_active: false,
-      loaded_resources: 10000,
-      generated_findings: 2377
-    },
     {
       id: "retail_2900",
       name: "Mid-Market Retail Fleet",
@@ -265,12 +241,12 @@ export function AppShell({children}: {children:ReactNode}) {
       file: "data.json",
       item_count: 2900,
       icon: "Store",
-      is_active: false,
+      is_active: true,
       loaded_resources: 2900,
-      generated_findings: 105
+      generated_findings: 86
     }
   ]);
-  const [activeDatasetId, setActiveDatasetId] = useState<string>("bank_balanced");
+  const [activeDatasetId, setActiveDatasetId] = useState<string>("retail_2900");
 
   const isFetching = isLoading || syncing || !hasLoadedBackend;
   const setScenario=(v:ScenarioId)=>{
@@ -312,7 +288,7 @@ export function AppShell({children}: {children:ReactNode}) {
       } catch (e) {
         console.warn('Backend data load fallback:', e);
         if (mounted) {
-          setDataset(buildDataset('bank_balanced'));
+          setDataset(buildDataset('retail_2900'));
           setIsLiveBackend(false);
           setHasLoadedBackend(true);
           setLastSynced('Just now');

@@ -9,24 +9,6 @@ from app.rule_engine.engine import RuleEngine
 logger = logging.getLogger(__name__)
 
 DATASET_REGISTRY = {
-    "bank_balanced": {
-        "id": "bank_balanced",
-        "name": "Global Bank Multi-Cloud",
-        "domain": "Banking & FinTech",
-        "description": "Tier-1 Global Bank (10,000 balanced assets across AWS, Azure, GCP)",
-        "file": "bank_resources_aws_azure_gcp_balanced.json",
-        "item_count": 10000,
-        "icon": "Building2"
-    },
-    "retail_balanced": {
-        "id": "retail_balanced",
-        "name": "Enterprise Retail Fleet",
-        "domain": "Retail & E-Commerce",
-        "description": "Enterprise Retail & Supply Chain (10,000 balanced assets across AWS, Azure, GCP)",
-        "file": "retail_resources_aws_azure_gcp_balanced.json",
-        "item_count": 10000,
-        "icon": "ShoppingBag"
-    },
     "retail_2900": {
         "id": "retail_2900",
         "name": "Mid-Market Retail Fleet",
@@ -46,12 +28,11 @@ class DatasetService:
 
     @classmethod
     async def get_active_dataset_id(cls, db: AsyncIOMotorDatabase, user_id: str) -> str:
-        """Fetches active dataset preference from MongoDB, defaults to bank_balanced."""
+        """Fetches active dataset preference from MongoDB, defaults to retail_2900."""
         record = await db.active_datasets.find_one({"user_id": user_id})
         if record and record.get("dataset_id") in DATASET_REGISTRY:
             return record["dataset_id"]
-        # Default to bank_balanced
-        return "bank_balanced"
+        return "retail_2900"
 
     @classmethod
     async def set_active_dataset_id(cls, db: AsyncIOMotorDatabase, user_id: str, dataset_id: str) -> None:
@@ -85,7 +66,7 @@ class DatasetService:
         the RuleEngine has evaluated rules and populated db.findings.
         """
         if dataset_id not in DATASET_REGISTRY:
-            dataset_id = "bank_balanced"
+            dataset_id = "retail_2900"
 
         spec = DATASET_REGISTRY[dataset_id]
         now = datetime.now(timezone.utc)

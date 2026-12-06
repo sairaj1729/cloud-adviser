@@ -1,6 +1,6 @@
 import { providerMeta as baseMeta, services as baseServices, unused as baseUnused, resources as baseResources, recommendations as baseRecs, trend as baseTrend, type Cloud, type Finding, type Resource, type Recommendation, type Service } from './cloud';
 
-export type ScenarioId = 'bank_balanced' | 'retail_balanced' | 'retail_2900' | 'production';
+export type ScenarioId = 'retail_2900' | 'production';
 export type Scenario = {
   id: ScenarioId;
   name: string;
@@ -11,22 +11,6 @@ export type Scenario = {
 };
 
 export const scenarios: Scenario[] = [
-  {
-    id: 'bank_balanced',
-    name: 'Global Bank Multi-Cloud',
-    domain: 'Banking & FinTech',
-    tagline: '10,000 Balanced Assets across AWS, Azure, GCP',
-    synthetic: true,
-    item_count: 10000
-  },
-  {
-    id: 'retail_balanced',
-    name: 'Enterprise Retail Fleet',
-    domain: 'Retail & E-Commerce',
-    tagline: '10,000 Balanced Assets across AWS, Azure, GCP',
-    synthetic: true,
-    item_count: 10000
-  },
   {
     id: 'retail_2900',
     name: 'Mid-Market Retail Fleet',

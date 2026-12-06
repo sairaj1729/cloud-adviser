@@ -42,7 +42,7 @@ async def switch_dataset(
 @router.get("/analytics", response_model=Dict[str, Any])
 async def get_dashboard_analytics(
     refresh: bool = Query(True, description="Re-evaluate active rules from db.rules and persist findings in db.findings"),
-    dataset: Optional[str] = Query(None, description="bank_balanced, retail_balanced, or retail_2900"),
+    dataset: Optional[str] = Query(None, description="Dataset identifier (retail_2900)"),
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
@@ -59,7 +59,7 @@ async def get_dashboard_analytics(
 
 @router.post("/refresh", response_model=Dict[str, Any])
 async def refresh_dashboard_analytics(
-    dataset: Optional[str] = Query(None, description="bank_balanced, retail_balanced, or retail_2900"),
+    dataset: Optional[str] = Query(None, description="Dataset identifier (retail_2900)"),
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
