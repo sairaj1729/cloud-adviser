@@ -28,6 +28,7 @@ type Context = {
   setScenario: (v:ScenarioId)=>void;
   dataset: Dataset;
   hasLoadedBackend: boolean;
+  isLiveBackend: boolean;
   user: UserProfile;
   logout: () => void;
   activeDatasetId: string;
@@ -302,6 +303,10 @@ export function AppShell({children}: {children:ReactNode}) {
           setIsLiveBackend(true);
           setHasLoadedBackend(true);
           setLastSynced('Just now');
+        } else if (mounted) {
+          setIsLiveBackend(false);
+          setHasLoadedBackend(true);
+          setLastSynced('Offline');
         }
       } catch (e) {
         console.warn('Backend data load fallback:', e);
@@ -416,19 +421,19 @@ export function AppShell({children}: {children:ReactNode}) {
   const initials = user ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : 'JD';
 
   const pageTitles: Record<string, string> = {
-    '/': `${cloud} Cost Usage`,
+    '/': 'Executive Dashboard',
     '/cost-usage': `${cloud} Cost Usage`,
     '/unused-services': `${cloud} Unused Services`,
-    '/low-utilization': `${cloud} Low Utilization`,
+    '/low-utilization': `${cloud} Utilization`,
     '/recommendations': `${cloud} Recommendations`,
     '/ai-recommendations': `${cloud} AI Recommendations`,
     '/account': 'Account Settings',
   };
   const activeDescriptions: Record<string, string> = {
-    '/': `Your ${cloud} cloud spend and optimization opportunities, in focus.`,
+    '/': `Multi-cloud fleet spend, waste rate, and top optimization insights across AWS, Azure, and GCP.`,
     '/cost-usage': `Explore where your ${cloud} budget goes.`,
     '/unused-services': `Spot ${cloud} services that may no longer be needed.`,
-    '/low-utilization': `Find ${cloud} capacity that can work harder.`,
+    '/low-utilization': `Monitor ${cloud} CPU & memory utilization across all capacity bands.`,
     '/recommendations': `Clear next steps to reduce ${cloud} spend.`,
     '/ai-recommendations': `Deep LLM-driven fleet rightsizing, hardware transitions, and automated CLI runbooks.`,
     '/account': 'Your workspace and cloud connections.'
@@ -438,7 +443,7 @@ export function AppShell({children}: {children:ReactNode}) {
     <AppContext.Provider value={{
       cloud, setCloud, sync, syncing, isLoading, isFetching,
       lastSynced, notify:setNotice, notice, theme, setTheme,
-      scenario, setScenario, dataset, hasLoadedBackend, user, logout,
+      scenario, setScenario, dataset, hasLoadedBackend, isLiveBackend, user, logout,
       activeDatasetId, datasetsList, switchDataset
     }}>
       <TooltipProvider delayDuration={250}>

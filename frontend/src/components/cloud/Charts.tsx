@@ -2,6 +2,39 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, R
 import { useDataset } from './AppShell';
 import { money, type Cloud, type Service, type Period } from '@/mockData/cloud';
 const tipStyle = { background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--foreground)', boxShadow: '0 15px 35px rgba(0,0,0,.25)', fontSize: 12 };
+export function MultiCloudTrendChart() {
+  const { trend } = useDataset();
+  const chartData = trend || [];
+  return (
+    <div className="h-[265px] w-full sm:h-[300px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={chartData} margin={{ top: 12, right: 6, bottom: 0, left: -14 }}>
+          <defs>
+            <linearGradient id="fillAWS" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--aws)" stopOpacity={0.22} />
+              <stop offset="95%" stopColor="var(--aws)" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="fillAzure" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--azure)" stopOpacity={0.22} />
+              <stop offset="95%" stopColor="var(--azure)" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="fillGCP" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--gcp)" stopOpacity={0.22} />
+              <stop offset="95%" stopColor="var(--gcp)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} dy={10} />
+          <YAxis tickFormatter={v => v >= 1000000 ? `$${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`} tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+          <Tooltip contentStyle={tipStyle} formatter={(v, name) => [money(Number(v)), `${String(name)} spend`]} cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }} />
+          <Area type="monotone" dataKey="AWS" stroke="var(--aws)" fill="url(#fillAWS)" strokeWidth={2.2} />
+          <Area type="monotone" dataKey="Azure" stroke="var(--azure)" fill="url(#fillAzure)" strokeWidth={2.2} />
+          <Area type="monotone" dataKey="GCP" stroke="var(--gcp)" fill="url(#fillGCP)" strokeWidth={2.2} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 export function TrendChart({cloud,period,from,to}: {cloud:Cloud;period:Period;from:string;to:string}) { const {trend,providerMeta}=useDataset(); const meta = providerMeta?.[cloud] ?? { total: 0, color: 'var(--primary)' }; const daily = Array.from({length:30},(_,i)=>({month:String(i+1),[cloud]: Math.round((meta.total || 0)/30*(.78 + Math.sin(i*1.6)*.13 + i*.01))})); const chartData = period==='Daily'?daily:period==='Custom'?(trend || []).filter((_,i)=>{const date=`2026-${String(i+1).padStart(2,'0')}-01`;return date>=from && date<=to}):(trend || []); return <div className="h-[265px] w-full sm:h-[300px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:12,right:2,bottom:0,left:-19}}><defs><linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={meta.color} stopOpacity={.27}/><stop offset="95%" stopColor={meta.color} stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="month" tickLine={false} axisLine={false} tick={{fill:'var(--muted-foreground)',fontSize:11}} dy={10}/><YAxis tickFormatter={v=>period==='Daily'?`$${Math.round(v)}`:`$${Math.round(v/1000)}k`} tickLine={false} axisLine={false} tick={{fill:'var(--muted-foreground)',fontSize:11}}/><Tooltip contentStyle={tipStyle} formatter={(v)=>[money(Number(v)),`${cloud} cost`]} cursor={{stroke:'var(--muted-foreground)',strokeDasharray:'3 3'}}/><Area type="monotone" dataKey={cloud} stroke={meta.color} fill="url(#trendFill)" strokeWidth={2.5} activeDot={{r:5,strokeWidth:3,stroke:'var(--background)'}}/></AreaChart></ResponsiveContainer></div>}
 export function DistributionChart({services,cloud}: {services:Service[];cloud:Cloud}) { const {providerMeta}=useDataset(); const meta = providerMeta?.[cloud] ?? { color: 'var(--primary)' }; const colors=['var(--primary)','var(--azure)','var(--gcp)','var(--aws)','var(--success)','var(--muted-foreground)']; const data=(services || []).slice(0,5).map(s=>({name:s.name,cost:s.cost}));return <div className="h-[165px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} layout="vertical" margin={{top:4,right:4,bottom:4,left:4}} barSize={8}><XAxis type="number" hide/><YAxis dataKey="name" type="category" hide/><Tooltip contentStyle={tipStyle} formatter={(v)=>[money(Number(v)),'Cost']} cursor={{fill:'transparent'}}/><Bar dataKey="cost" radius={[0,4,4,0]}>{data.map((_,i)=><Cell key={i} fill={i===0?meta.color:colors[i]}/>)}</Bar></BarChart></ResponsiveContainer></div> }
 export function Sparkline({values,positive=true}: {values:number[];positive?:boolean}) {return <div className="w-[88px] h-7"><ResponsiveContainer width="100%" height="100%"><LineChart data={(values || []).map((v,i)=>({i,v}))}><Line dataKey="v" stroke={positive?'var(--primary)':'var(--success)'} strokeWidth={1.8} dot={false} type="monotone"/></LineChart></ResponsiveContainer></div>}

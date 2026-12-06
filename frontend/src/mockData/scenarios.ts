@@ -44,7 +44,31 @@ export const scenarios: Scenario[] = [
   }
 ];
 
-export type Dataset = ReturnType<typeof buildDataset>;
+export type ExecutiveSummary = {
+  totalMonthlySpend: number;
+  annualizedSpend: number;
+  totalPotentialSavings: number;
+  wasteRatePct: number;
+  totalResources: number;
+  flaggedResources: number;
+  highPriorityCount: number;
+  unusedCount: number;
+  unusedCost: number;
+  utilizationCount: number;
+  aiRecommendationsCount: number;
+  providerSavings: Record<string, number>;
+  categoryBreakdown: Array<{
+    category: string;
+    cost: number;
+    savings: number;
+    resourceCount: number;
+    sharePct: number;
+  }>;
+};
+
+export type Dataset = ReturnType<typeof buildDataset> & {
+  executiveSummary?: ExecutiveSummary;
+};
 
 export function buildDataset(id?: ScenarioId) {
   const sc = scenarios.find(s => s.id === id) || scenarios[0]!;

@@ -240,9 +240,11 @@ class AnalyticsService:
             cursor = db.resources.find({"user_id": target_user_id})
             items = await cursor.to_list(length=20000)
 
-        # 2. Aggregations by provider & service
+        # 2. Aggregations by provider, service & workload category
         provider_totals = {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0}
         services_by_prov = defaultdict(lambda: defaultdict(float))
+        category_costs: Dict[str, float] = defaultdict(float)
+        category_counts: Dict[str, int] = defaultdict(int)
 
         for item in items:
             raw_prov = item.get("provider", "aws").upper()
@@ -253,6 +255,9 @@ class AnalyticsService:
             provider_totals[prov] += cost
             sname = get_service_name(rtype, prov.upper())
             services_by_prov[prov][sname] += cost
+            cat_name = get_category_name(rtype)
+            category_costs[cat_name] += cost
+            category_counts[cat_name] += 1
 
         # 3. Rule Evaluation & Findings Persistence:
         findings_count = await db.findings.count_documents({"user_id": target_user_id, "dataset_id": active_dataset_id})
@@ -528,6 +533,48 @@ class AnalyticsService:
             "description": "Multi-Cloud Fleet"
         })
 
+        # 7. Executive Summary (100% real MongoDB aggregations)
+        total_fleet_spend = sum(provider_totals.values())
+        total_potential_savings = sum(r["savings"] for r in recommendations)
+        provider_savings = {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0}
+        category_savings: Dict[str, float] = defaultdict(float)
+        for r in recommendations:
+            p_key = r.get("provider", "AWS")
+            if p_key in provider_savings:
+                provider_savings[p_key] += r["savings"]
+            category_savings[r.get("category", "Cloud Resource")] += r["savings"]
+
+        category_breakdown = []
+        for cat_name, cat_cost in sorted(category_costs.items(), key=lambda x: x[1], reverse=True):
+            category_breakdown.append({
+                "category": cat_name,
+                "cost": round(cat_cost, 2),
+                "savings": round(category_savings.get(cat_name, 0.0), 2),
+                "resourceCount": category_counts.get(cat_name, 0),
+                "sharePct": round((cat_cost / total_fleet_spend * 100.0), 1) if total_fleet_spend > 0 else 0.0,
+            })
+
+        ai_recs_for_dataset = [
+            r for r in ai_recs_by_res.values()
+            if not r.get("dataset_id") or r.get("dataset_id") == active_dataset_id
+        ]
+
+        executive_summary = {
+            "totalMonthlySpend": round(total_fleet_spend, 2),
+            "annualizedSpend": round(total_fleet_spend * 12.0, 2),
+            "totalPotentialSavings": round(total_potential_savings, 2),
+            "wasteRatePct": round((total_potential_savings / total_fleet_spend * 100.0), 1) if total_fleet_spend > 0 else 0.0,
+            "totalResources": len(items),
+            "flaggedResources": len(recommendations),
+            "highPriorityCount": sum(1 for r in recommendations if r.get("priority") == "High"),
+            "unusedCount": len(unused_services),
+            "unusedCost": round(sum(u.get("cost", 0.0) for u in unused_services), 2),
+            "utilizationCount": len(underutilized),
+            "aiRecommendationsCount": len(ai_recs_for_dataset),
+            "providerSavings": {k: round(v, 2) for k, v in provider_savings.items()},
+            "categoryBreakdown": category_breakdown,
+        }
+
         return {
             "scenario": {
                 "id": active_dataset_id,
@@ -542,5 +589,6 @@ class AnalyticsService:
             "trend": trend,
             "unused": unused_services,
             "resources": underutilized,
-            "recommendations": recommendations
+            "recommendations": recommendations,
+            "executiveSummary": executive_summary,
         }

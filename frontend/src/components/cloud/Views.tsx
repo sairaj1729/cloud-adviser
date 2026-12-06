@@ -1,12 +1,12 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Cloud, Copy, Download, ExternalLink, Eye, Filter, Info, Lightbulb, RefreshCw, Search, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, TrendingDown, Wallet, Zap } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Cloud, Copy, Download, ExternalLink, Eye, Filter, Gauge, Info, Lightbulb, RefreshCw, Search, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, TrendingDown, Wallet, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendChart, DistributionChart, Sparkline, UtilizationChart } from './Charts';
+import { MultiCloudTrendChart, TrendChart, DistributionChart, Sparkline, UtilizationChart } from './Charts';
 import { ProviderBadge, SectionHeading, useCloudApp, useDataset } from './AppShell';
 import { money, getCategoryForRecommendation, getServiceForRecommendation, type Cloud as CloudType, type Finding, type Recommendation, type Period, type Resource } from '@/mockData/cloud';
 import { cn } from '@/lib/utils';
@@ -370,6 +370,268 @@ export function RecommendationsViewSkeleton({ cloud }: { cloud: CloudType }) {
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+export function DashboardView() {
+  const dataset = useDataset();
+  const { providerMeta, recommendations, executiveSummary } = dataset;
+  const { setCloud, isFetching, isLiveBackend, sync, syncing } = useCloudApp();
+  const navigate = useNavigate();
+
+  if (isFetching) return <CostViewSkeleton dashboard cloud="AWS" />;
+
+  if (!isLiveBackend || !executiveSummary) {
+    return (
+      <div className="view-stack">
+        <div className="surface p-10 rounded-xl border border-border flex flex-col items-center justify-center text-center gap-3">
+          <AlertTriangle size={28} className="text-amber-400" />
+          <h2 className="text-base font-semibold text-foreground">Live Backend Data Unavailable</h2>
+          <p className="text-xs text-muted-foreground max-w-md">
+            Could not load live multi-cloud metrics from the backend. Ensure FastAPI and MongoDB are running, then retry.
+          </p>
+          <Button size="sm" onClick={sync} disabled={syncing} className="gap-2 mt-1">
+            <RefreshCw size={14} className={cn(syncing && 'animate-spin')} />
+            <span>{syncing ? 'Reconnecting...' : 'Retry Connection'}</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const totalSpend = executiveSummary.totalMonthlySpend;
+  const totalSavings = executiveSummary.totalPotentialSavings;
+  const wastePct = executiveSummary.wasteRatePct;
+  const top5 = recommendations.slice(0, 5);
+  const categories = executiveSummary.categoryBreakdown || [];
+  const providersList: Array<{ key: CloudType; label: string; dotClass: string }> = [
+    { key: 'AWS', label: 'Amazon Web Services', dotClass: 'bg-[var(--aws)]' },
+    { key: 'Azure', label: 'Microsoft Azure', dotClass: 'bg-[var(--azure)]' },
+    { key: 'GCP', label: 'Google Cloud Platform', dotClass: 'bg-[var(--gcp)]' },
+  ];
+
+  const drillToProvider = (p: CloudType) => {
+    setCloud(p);
+    navigate({ to: '/cost-usage' });
+  };
+
+  return (
+    <div className="view-stack">
+      {/* 1. Top 4 Executive KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <div className="surface kpi-card">
+          <div className="kpi-top">
+            <span>TOTAL MULTI-CLOUD SPEND</span>
+            <span className="kpi-icon"><Wallet size={17} /></span>
+          </div>
+          <div className="kpi-value">{money(totalSpend)}<span className="text-xs font-normal text-muted-foreground">/mo</span></div>
+          <div className="kpi-foot">
+            <span className="text-muted-foreground">{money(executiveSummary.annualizedSpend)}/yr run-rate · {executiveSummary.totalResources.toLocaleString()} assets</span>
+          </div>
+        </div>
+
+        <Link to="/recommendations" className="surface kpi-card hover:border-primary/40 transition-colors block">
+          <div className="kpi-top">
+            <span>RECOVERABLE SAVINGS</span>
+            <span className="kpi-icon text-emerald-400"><TrendingDown size={17} /></span>
+          </div>
+          <div className="kpi-value text-emerald-400">{money(totalSavings)}<span className="text-xs font-normal text-muted-foreground">/mo</span></div>
+          <div className="kpi-foot">
+            <span className="text-emerald-400/90 font-medium">Across {executiveSummary.flaggedResources} unique flagged assets</span>
+          </div>
+        </Link>
+
+        <div className="surface kpi-card">
+          <div className="kpi-top">
+            <span>FLEET WASTE RATE</span>
+            <span className="kpi-icon"><Gauge size={17} /></span>
+          </div>
+          <div className="kpi-value">{wastePct}%</div>
+          <div className="kpi-foot">
+            <span className={cn(wastePct > 15 ? 'text-amber-400' : 'text-emerald-400', 'font-medium')}>
+              {wastePct <= 10 ? 'Optimal efficiency (< 10%)' : 'Optimization opportunity (> 10%)'}
+            </span>
+          </div>
+        </div>
+
+        <Link to="/ai-recommendations" className="surface kpi-card hover:border-primary/40 transition-colors block">
+          <div className="kpi-top">
+            <span>ACTIONABLE OPPORTUNITIES</span>
+            <span className="kpi-icon text-primary"><Sparkles size={17} /></span>
+          </div>
+          <div className="kpi-value">{executiveSummary.flaggedResources}</div>
+          <div className="kpi-foot">
+            <span className="text-muted-foreground">{executiveSummary.highPriorityCount} High priority · {executiveSummary.aiRecommendationsCount} AI runbooks</span>
+          </div>
+        </Link>
+      </div>
+
+      {/* 2. Middle Row: Multi-Cloud Trend + Provider Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <section className="surface chart-surface lg:col-span-7">
+          <SectionHeading
+            title="Multi-cloud spend trend"
+            detail="Monthly spend trajectory across AWS, Azure, and GCP"
+            action={
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[var(--aws)] inline-block" />AWS</span>
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[var(--azure)] inline-block" />Azure</span>
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[var(--gcp)] inline-block" />GCP</span>
+              </div>
+            }
+          />
+          <MultiCloudTrendChart />
+        </section>
+
+        <section className="surface p-5 rounded-xl border border-border lg:col-span-5 flex flex-col justify-between gap-3">
+          <SectionHeading title="Provider breakdown" detail="Click a provider to open Cost Usage drill-down" />
+          <div className="space-y-3 flex-1 flex flex-col justify-center">
+            {providersList.map(({ key, label, dotClass }) => {
+              const meta = providerMeta?.[key] ?? { total: 0, serviceCount: 0 };
+              const share = totalSpend > 0 ? Math.round((meta.total / totalSpend) * 100) : 0;
+              const pSavings = executiveSummary.providerSavings?.[key] ?? 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => drillToProvider(key)}
+                  className="w-full text-left p-3 rounded-lg bg-secondary/40 hover:bg-secondary/70 border border-border/80 hover:border-primary/40 transition-all space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className={cn('h-2.5 w-2.5 rounded-full shrink-0', dotClass)} />
+                      <strong className="text-sm font-semibold text-foreground">{key}</strong>
+                      <span className="text-xs text-muted-foreground hidden sm:inline">· {label}</span>
+                    </div>
+                    <div className="text-right">
+                      <strong className="text-sm font-bold text-foreground">{money(meta.total)}</strong>
+                      <span className="text-[11px] text-muted-foreground ml-1">({share}%)</span>
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-background/80 overflow-hidden">
+                    <div className={cn('h-full rounded-full', dotClass)} style={{ width: `${Math.min(100, share)}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>{meta.serviceCount} active services</span>
+                    <span className="text-emerald-400 font-medium">{money(pSavings)}/mo recoverable</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* 3. Lower Row: Top 5 Opportunities + Workload Category Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <section className="surface table-surface lg:col-span-7">
+          <SectionHeading
+            title="Top optimization opportunities"
+            detail="Highest monthly savings across your multi-cloud fleet"
+            action={
+              <Button variant="ghost" size="sm" asChild className="text-xs text-primary gap-1 h-7">
+                <Link to="/recommendations">
+                  <span>View all ({recommendations.length})</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </Button>
+            }
+          />
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>RESOURCE</th>
+                  <th>PROVIDER</th>
+                  <th>CATEGORY</th>
+                  <th className="text-right">SAVINGS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {top5.map(r => (
+                  <tr key={r.id}>
+                    <td>
+                      <strong className="text-foreground font-medium block truncate max-w-[220px]" title={r.resource}>
+                        {r.resource}
+                      </strong>
+                      <small className="text-muted-foreground truncate block max-w-[220px]">
+                        {getServiceForRecommendation(r)}
+                      </small>
+                    </td>
+                    <td><ProviderBadge provider={r.provider} /></td>
+                    <td>
+                      <span className="text-[10px] bg-secondary/90 text-foreground px-2 py-0.5 rounded border border-border font-semibold whitespace-nowrap">
+                        {getCategoryForRecommendation(r)}
+                      </span>
+                    </td>
+                    <td className="text-right font-semibold text-emerald-400 whitespace-nowrap">
+                      {money(r.savings)}/mo
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {top5.length === 0 && <Empty text="No optimization findings for this dataset." />}
+          </div>
+        </section>
+
+        <section className="surface p-5 rounded-xl border border-border lg:col-span-5 flex flex-col justify-between gap-3">
+          <SectionHeading title="Workload category breakdown" detail="Monthly spend & recoverable savings by category" />
+          <div className="space-y-3 flex-1">
+            {categories.slice(0, 6).map(c => (
+              <div key={c.category} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-foreground truncate">{c.category}</span>
+                    <span className="text-[10px] text-muted-foreground">({c.resourceCount.toLocaleString()} assets)</span>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <strong className="text-foreground font-semibold">{money(c.cost)}</strong>
+                    <span className="text-[11px] text-muted-foreground ml-1">({c.sharePct}%)</span>
+                  </div>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-secondary overflow-hidden">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, c.sharePct)}%` }} />
+                </div>
+                {c.savings > 0 && (
+                  <div className="text-[10px] text-emerald-400 text-right font-medium">
+                    {money(c.savings)}/mo savings potential
+                  </div>
+                )}
+              </div>
+            ))}
+            {categories.length === 0 && <Empty text="No workload categories available." />}
+          </div>
+        </section>
+      </div>
+
+      {/* 4. Bottom Strip: Quick Drill-Down Shortcuts */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <Link to="/cost-usage" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cost Usage</span>
+            <p className="text-xs text-foreground mt-1">Daily/Monthly spend curves, service table &amp; CSV export</p>
+          </div>
+          <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+        </Link>
+
+        <Link to="/unused-services" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Unused Services</span>
+            <p className="text-xs text-foreground mt-1">{executiveSummary.unusedCount} idle assets · {money(executiveSummary.unusedCost)}/mo under review</p>
+          </div>
+          <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+        </Link>
+
+        <Link to="/low-utilization" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fleet Utilization</span>
+            <p className="text-xs text-foreground mt-1">{executiveSummary.utilizationCount} tracked workloads across all CPU/RAM bands</p>
+          </div>
+          <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+        </Link>
       </div>
     </div>
   );
