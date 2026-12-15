@@ -107,6 +107,7 @@ class GCPConnector(CloudProviderConnector):
         self.billing_table = billing_table or kwargs.get("gcp_billing_table") or kwargs.get("billing_table")
         self.billing_project_id = billing_project_id or kwargs.get("billing_project_id") or self.project_id
         self.region = region or kwargs.get("region")
+        self.use_synthetic = bool(kwargs.get("use_synthetic", False))
 
         self.credentials = None
         self._credential_info = sa_info if isinstance(sa_info, dict) else None
@@ -202,6 +203,12 @@ class GCPConnector(CloudProviderConnector):
         Returns a GCPConnectionResult (dict subclass) compatible with both:
         `if connection["success"]:` and `if verified:`.
         """
+        if self.use_synthetic:
+            return GCPConnectionResult({
+                "success": True,
+                "provider": self.provider,
+                "project_id": self.project_id,
+            })
         try:
             self._init_clients()
             if not self.credentials or not self._compute_zones:
@@ -867,6 +874,86 @@ class GCPConnector(CloudProviderConnector):
 
     def __enter__(self):
         return self
+
+    async def fetch_raw_snapshot(
+        self, start_date: Optional[str] = None, end_date: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Fetch bulk GCP Compute inventory, BigQuery daily costs, and Cloud Monitoring daily metrics."""
+        if self.use_synthetic:
+            from app.providers.synthetic_loader import load_synthetic_provider_snapshot
+            return load_synthetic_provider_snapshot("gcp", start_date=start_date, end_date=end_date)
+
+        end_dt = datetime.now(timezone.utc).date()
+        start_dt = end_dt - timedelta(days=30)
+        s_date = start_date or start_dt.isoformat()
+        e_date = end_date or end_dt.isoformat()
+
+        resources = await self.get_resources()
+        items_by_zone: Dict[str, Dict[str, Any]] = {}
+        daily_cost_rows = []
+        daily_metric_rows = []
+
+        for res in resources:
+            res_id = res.get("resource_id")
+            if not res_id:
+                continue
+            cfg = res.get("configuration", {})
+            zone = cfg.get("zone") or f"{res.get('region', 'asia-south1')}-a"
+            zone_key = f"zones/{zone}"
+            items_by_zone.setdefault(zone_key, {"instances": []})
+            items_by_zone[zone_key]["instances"].append({
+                "id": str(cfg.get("numeric_id") or res_id),
+                "name": res.get("name", res_id),
+                "machineType": f"zones/{zone}/machineTypes/{cfg.get('machine_type', 'e2-medium')}",
+                "status": cfg.get("status", "RUNNING"),
+                "zone": zone,
+                "labels": res.get("tags", {}),
+                "selfLink": res_id,
+                "syntheticConfiguration": {
+                    "machine_type": cfg.get("machine_type", "e2-medium"),
+                    "vcpus": cfg.get("vcpus", 0),
+                    "memory_gb": cfg.get("memory_gb", 0),
+                },
+            })
+            m = await self.get_metrics(res_id)
+            daily_metric_rows.append({
+                "resource_id": res_id,
+                "timestamp": f"{e_date}T12:00:00Z",
+                "cpu_percent": m.get("cpu_average", 0.0),
+                "memory_percent": m.get("memory_average", 0.0),
+                "network_in_mb": m.get("network_in_mb", 0.0),
+                "network_out_mb": m.get("network_out_mb", 0.0),
+                "disk_read_ops": m.get("disk_read_ops", 0.0),
+                "disk_write_ops": m.get("disk_write_ops", 0.0),
+            })
+            c = await self.get_costs(res_id)
+            daily_cost_rows.append({
+                "usage_start_time": f"{e_date}T12:00:00Z",
+                "usage_end_time": f"{e_date}T12:00:00Z",
+                "project_id": self.project_id,
+                "service_description": "Compute Engine",
+                "resource_name": res_id,
+                "cost": round(float(c.get("monthly", 0.0)) / 30.0, 4),
+                "currency": c.get("currency", "USD"),
+            })
+
+        return {
+            "provider": "gcp",
+            "synthetic": False,
+            "period": {"start": s_date, "end": e_date},
+            "resource_inventory": {
+                "api": "Compute Engine instances.aggregatedList",
+                "response": {"items": items_by_zone},
+            },
+            "daily_cost": {
+                "source": "Cloud Billing BigQuery Export",
+                "rows": daily_cost_rows,
+            },
+            "daily_metrics": {
+                "api": "Cloud Monitoring timeSeries.list",
+                "data": daily_metric_rows,
+            },
+        }
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()

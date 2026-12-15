@@ -99,6 +99,31 @@ async def create_db_indexes():
             [("user_id", 1), ("dataset_id", 1), ("resource_id", 1), ("rule_id", 1)],
             unique=True
         )
+
+        # Bronze raw collections
+        await db.raw_inventory.create_index(
+            [("user_id", 1), ("provider", 1), ("resource_id", 1)],
+            unique=True
+        )
+        await db.raw_daily_costs.create_index(
+            [("user_id", 1), ("provider", 1), ("resource_id", 1), ("date", 1)],
+            unique=True
+        )
+        await db.raw_daily_costs.create_index([("user_id", 1), ("date", 1)])
+
+        await db.raw_daily_metrics.create_index(
+            [("user_id", 1), ("provider", 1), ("resource_id", 1), ("date", 1)],
+            unique=True
+        )
+        await db.raw_daily_metrics.create_index([("user_id", 1), ("date", 1)])
+
+        # Silver normalized daily telemetry
+        await db.daily_telemetry.create_index(
+            [("user_id", 1), ("provider", 1), ("resource_id", 1), ("date", 1)],
+            unique=True
+        )
+        await db.daily_telemetry.create_index([("user_id", 1), ("date", 1)])
+        await db.daily_telemetry.create_index([("user_id", 1), ("provider", 1), ("date", 1)])
     except Exception as e:
         logger.warning(f"Index creation skipped/failed: {e}")
 

@@ -212,14 +212,24 @@ export function AiRecommendationModal({
             </Badge>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-2">
-            <span>Resource: <strong className="text-foreground font-mono">{recommendation.resource}</strong></span>
+            <span className="text-foreground/90 font-medium">{getServiceForRecommendation(aiData || recommendation)}</span>
+            <span>·</span>
             <span className="text-[10px] bg-secondary/90 text-foreground px-2 py-0.5 rounded border border-border font-semibold">
               {getCategoryForRecommendation(aiData || recommendation)}
             </span>
             <span>·</span>
-            <span className="text-foreground/90 font-medium">{getServiceForRecommendation(aiData || recommendation)}</span>
-            <span>·</span>
-            <span className="font-mono text-muted-foreground">ID: {recommendation.id}</span>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(recommendation.id);
+                if (onNotify) onNotify('Resource ID copied');
+              }}
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+              title={recommendation.id}
+            >
+              <Copy size={11} />
+              <span>Copy ID</span>
+            </button>
           </DialogDescription>
         </div>
 

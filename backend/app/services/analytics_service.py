@@ -205,7 +205,9 @@ class AnalyticsService:
         db: AsyncIOMotorDatabase,
         user_id: str,
         refresh: bool = True,
-        dataset_id: str = None
+        dataset_id: str = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Calculates dynamic analytics from MongoDB resources & findings:
@@ -529,18 +531,60 @@ class AnalyticsService:
             }
         }
 
-        # 6. Monthly trend
-        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        factors = [0.88, 0.90, 0.89, 0.92, 0.94, 0.93, 0.96, 0.95, 0.98, 0.97, 0.99, 1.0]
+        # 6. Real Monthly & Daily Trends aggregated from db.daily_telemetry
+        tel_match: Dict[str, Any] = {"user_id": target_user_id}
+        if start_date or end_date:
+            date_filter: Dict[str, Any] = {}
+            if start_date:
+                date_filter["$gte"] = start_date[:10]
+            if end_date:
+                date_filter["$lte"] = end_date[:10]
+            tel_match["date"] = date_filter
+
+        daily_docs = await db.daily_telemetry.find(
+            tel_match,
+            {"date": 1, "provider": 1, "cost": 1, "_id": 0}
+        ).sort("date", 1).to_list(length=None)
+
+        month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        monthly_buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0})
+        daily_buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0})
+
+        for row in daily_docs:
+            d_str = str(row.get("date", ""))[:10]
+            if len(d_str) < 7:
+                continue
+            raw_p = str(row.get("provider", "aws")).upper()
+            p_key = "AWS" if raw_p == "AWS" else "Azure" if raw_p == "AZURE" else "GCP"
+            c_val = float(row.get("cost", 0.0) or 0.0)
+            daily_buckets[d_str][p_key] += c_val
+            monthly_buckets[d_str[:7]][p_key] += c_val
+
         trend = []
-        for i, m in enumerate(months):
-            f = factors[i]
+        for ym in sorted(monthly_buckets.keys()):
+            try:
+                m_idx = int(ym.split("-")[1]) - 1
+                m_label = month_names[m_idx] if 0 <= m_idx < 12 else ym
+            except Exception:
+                m_label = ym
+            vals = monthly_buckets[ym]
             trend.append({
-                "month": m,
-                "AWS": round(provider_totals["AWS"] * f),
-                "Azure": round(provider_totals["Azure"] * f),
-                "GCP": round(provider_totals["GCP"] * f)
+                "month": m_label,
+                "monthKey": ym,
+                "AWS": round(vals["AWS"], 2),
+                "Azure": round(vals["Azure"], 2),
+                "GCP": round(vals["GCP"], 2),
             })
+
+        daily_trend = [
+            {
+                "date": d_str,
+                "AWS": round(vals["AWS"], 2),
+                "Azure": round(vals["Azure"], 2),
+                "GCP": round(vals["GCP"], 2),
+            }
+            for d_str, vals in sorted(daily_buckets.items())
+        ]
 
         spec = DATASET_REGISTRY.get(active_dataset_id, {
             "id": active_dataset_id,
@@ -640,6 +684,7 @@ class AnalyticsService:
             "providerMeta": provider_meta,
             "services": services_formatted,
             "trend": trend,
+            "dailyTrend": daily_trend,
             "unused": unused_services,
             "resources": underutilized,
             "recommendations": recommendations,

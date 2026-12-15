@@ -119,74 +119,14 @@ async def seed_database_instance(db):
     await RuleRegistry.seed_rules(db)
     logger.info("Seeded default rules into Rule Registry.")
 
-    # 4. Load synthetic data from data.json
-    env_dir = os.environ.get("SYNTHETIC_DATA_DIR")
-    possible_paths = [
-        os.path.join(env_dir, "data.json") if env_dir else None,
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", "data.json")),
-        os.path.join("/app", "synthetic data", "data.json"),
-        os.path.join("/synthetic data", "data.json"),
-        os.path.join("synthetic data", "data.json"),
-        os.path.join("..", "synthetic data", "data.json"),
-        os.path.join(os.getcwd(), "synthetic data", "data.json"),
-        r"d:\Internship\Cloud\synthetic data\data.json"
-    ]
-    data_file = None
-    for p in possible_paths:
-        if p and os.path.exists(p):
-            data_file = p
-            break
-
-    if data_file:
-        with open(data_file, "r", encoding="utf-8") as f:
-            raw_resources = json.load(f)
-
-        logger.info(f"Loading {len(raw_resources)} resources from {data_file}...")
-
-        # Batch insert into MongoDB resources
-        docs_to_insert = []
-        for r in raw_resources:
-            prov = r.get("provider", "aws").lower()
-            acc_id = account_ids.get(prov, list(account_ids.values())[0] if account_ids else "default")
-
-            doc = {
-                "user_id": user_id,
-                "cloud_account_id": acc_id,
-                "provider": prov,
-                "account_id": r.get("account_id") or "default",
-                "resource_type": r.get("resource_type", "compute_instance"),
-                "resource_id": r.get("resource_id", "res-unknown"),
-                "region": r.get("region", "us-east-1"),
-                "name": r.get("name") or r.get("resource_id", "unnamed"),
-                "configuration": r.get("configuration") or {},
-                "tags": r.get("tags") or {},
-                "metrics": r.get("metrics") or {},
-                "cost": r.get("cost") or {"monthly": 0.0, "currency": "USD"},
-                "last_synced_at": now
-            }
-            docs_to_insert.append(doc)
-
-        # Clear old and insert
-        await db.resources.delete_many({"user_id": user_id})
-        if docs_to_insert:
-            # Insert in chunks of 500
-            for i in range(0, len(docs_to_insert), 500):
-                chunk = docs_to_insert[i:i+500]
-                await db.resources.insert_many(chunk)
-            logger.info(f"Seeded {len(docs_to_insert)} resources into collection.")
-
-        # 5. Run Rule Engine across all 3 accounts
-        rule_engine = RuleEngine(db)
-        total_findings = 0
-        total_savings = 0.0
-        for prov, a_id in account_ids.items():
-            res = await rule_engine.evaluate_account(user_id, a_id)
-            total_findings += res.get("findings_created", 0)
-            total_savings += res.get("estimated_monthly_savings", 0.0)
-
-        logger.info(f"Rule Engine scan generated {total_findings} findings (${total_savings:.2f}/mo potential savings).")
-    else:
-        logger.warning("synthetic data/data.json file not found; skipped full dataset seeding.")
+    # 4. Ingest & normalize updated multi-cloud synthetic data (AWS, Azure, GCP)
+    from app.services.dataset_service import DatasetService
+    await DatasetService.set_active_dataset_id(db, user_id, "retail_2900")
+    summary = await DatasetService.ensure_dataset_seeded(db, "retail_2900", user_id)
+    logger.info(
+        f"Seeded updated multi-cloud dataset: {summary.get('resources_count', 0)} resources, "
+        f"{summary.get('findings_count', 0)} findings."
+    )
 
     logger.info("Database seeding completed successfully!")
 

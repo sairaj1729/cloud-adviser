@@ -27,11 +27,13 @@ class AWSConnector(CloudProviderConnector):
         role_arn: str,
         external_id: Optional[str] = None,
         region: str = "us-east-1",
+        use_synthetic: bool = False,
     ):
         self.account_id = account_id
         self.role_arn = role_arn
         self.external_id = external_id
         self.region = region
+        self.use_synthetic = use_synthetic
 
         self._session: Optional[boto3.Session] = None
         self._credentials_expiration: Optional[datetime] = None
@@ -78,6 +80,8 @@ class AWSConnector(CloudProviderConnector):
 
     async def verify_connection(self) -> bool:
         """Verify role access and ensure the expected account was assumed."""
+        if self.use_synthetic:
+            return True
         try:
             session = await asyncio.to_thread(self._get_assumed_session)
             identity = await asyncio.to_thread(
@@ -551,3 +555,67 @@ class AWSConnector(CloudProviderConnector):
     async def get_recommendations(self) -> List[Dict[str, Any]]:
         """Keep recommendations in the shared Cloud Advisor rule engine."""
         return []
+
+    async def fetch_raw_snapshot(
+        self, start_date: Optional[str] = None, end_date: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Fetch bulk EC2 inventory, Cost Explorer daily costs, and CloudWatch daily metrics."""
+        if self.use_synthetic:
+            from app.providers.synthetic_loader import load_synthetic_provider_snapshot
+            return load_synthetic_provider_snapshot("aws", start_date=start_date, end_date=end_date)
+
+        # Live AWS API mode: build the same bulk shape from EC2, CloudWatch, and Cost Explorer
+        end_dt = datetime.now(timezone.utc).date()
+        start_dt = end_dt - timedelta(days=30)
+        s_date = start_date or start_dt.isoformat()
+        e_date = end_date or end_dt.isoformat()
+
+        resources = await self.get_resources()
+        ec2_instances = []
+        daily_metric_rows = []
+        for res in resources:
+            res_id = res.get("resource_id")
+            if not res_id:
+                continue
+            cfg = res.get("configuration", {})
+            ec2_instances.append({
+                "InstanceId": res_id,
+                "InstanceType": cfg.get("instance_type", "unknown"),
+                "State": {"Name": cfg.get("state", "running")},
+                "Placement": {"AvailabilityZone": cfg.get("availability_zone", f"{self.region}a")},
+                "Tags": [{"Key": k, "Value": v} for k, v in (res.get("tags") or {}).items()],
+                "SyntheticConfiguration": {
+                    "instance_type": cfg.get("instance_type", "unknown"),
+                    "vcpus": cfg.get("vcpus", 0),
+                    "memory_gb": cfg.get("memory_gb", 0),
+                },
+            })
+            m = await self.get_metrics(res_id)
+            daily_metric_rows.append({
+                "ResourceId": res_id,
+                "Timestamp": f"{e_date}T12:00:00Z",
+                "CPUUtilizationPercent": m.get("cpu_average", 0.0),
+                "MemoryUtilizationPercent": m.get("memory_average", 0.0),
+                "NetworkInMB": m.get("network_in_mb", 0.0),
+                "NetworkOutMB": m.get("network_out_mb", 0.0),
+                "DiskReadOps": m.get("disk_read_ops", 0.0),
+                "DiskWriteOps": m.get("disk_write_ops", 0.0),
+            })
+
+        return {
+            "provider": "aws",
+            "synthetic": False,
+            "period": {"start": s_date, "end": e_date},
+            "resource_inventory": {
+                "api": "EC2 DescribeInstances",
+                "response": {"Reservations": [{"Instances": ec2_instances}]},
+            },
+            "daily_cost": {
+                "api": "Cost Explorer GetCostAndUsage",
+                "response": {"ResultsByTime": []},
+            },
+            "daily_metrics": {
+                "api": "CloudWatch GetMetricData",
+                "data": daily_metric_rows,
+            },
+        }

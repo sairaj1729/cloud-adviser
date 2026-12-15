@@ -235,15 +235,15 @@ export function AppShell({children}: {children:ReactNode}) {
   const [datasetsList, setDatasetsList] = useState<DatasetMeta[]>([
     {
       id: "retail_2900",
-      name: "Mid-Market Retail",
-      domain: "Retail Operations",
-      description: "Mid-Market Omnichannel Retail (2,900 assets across AWS, Azure, GCP)",
-      file: "data.json",
-      item_count: 2900,
+      name: "Multi-Cloud Environment",
+      domain: "Cloud Operations",
+      description: "300 Multi-Cloud Resources across AWS, Azure, and GCP (365-day spiky daily cost & usage)",
+      file: "updated",
+      item_count: 300,
       icon: "Store",
       is_active: true,
-      loaded_resources: 2900,
-      generated_findings: 86
+      loaded_resources: 300,
+      generated_findings: 0
     }
   ]);
   const [activeDatasetId, setActiveDatasetId] = useState<string>("retail_2900");

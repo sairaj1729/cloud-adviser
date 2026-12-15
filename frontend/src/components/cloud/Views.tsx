@@ -1380,13 +1380,24 @@ export function AiRecommendationsView() {
     }
   };
 
+  const formatActionTitle = (action?: string, name?: string) => {
+    const act = (action || '').toUpperCase();
+    const label = name || 'resource';
+    if (act === 'RIGHTSIZE') return `Downsize ${label}`;
+    if (act === 'TERMINATE') return `Remove ${label}`;
+    if (act === 'STOP') return `Stop ${label}`;
+    if (act === 'SCHEDULE') return `Schedule ${label}`;
+    return `Optimize ${label}`;
+  };
+
   // Open Full Modal
   const openDeepModal = (item: AIRecommendationData) => {
+    const resName = item.resource_name || item.resource_id;
     const recObj: Recommendation = {
       id: item.resource_id,
       resource_id: item.resource_id,
-      resource: item.resource_name || item.resource_id,
-      title: `AI ${item.action} (${item.target_sku || 'Optimized'})`,
+      resource: resName,
+      title: formatActionTitle(item.action, resName),
       provider: (item.provider?.toUpperCase() === 'AWS' ? 'AWS' : item.provider?.toUpperCase() === 'AZURE' ? 'Azure' : 'GCP'),
       problem: item.justification,
       evidence: `30-day usage data indicates resource is suitable for ${item.action}.`,
@@ -1688,104 +1699,85 @@ export function AiRecommendationsView() {
                 className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex flex-col justify-between gap-3 shadow-sm group"
               >
                 <div>
-                  {/* Card Header */}
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-1.5">
-                      <ProviderBadge provider={item.provider?.toUpperCase() === 'AZURE' ? 'Azure' : item.provider?.toUpperCase() === 'GCP' ? 'GCP' : 'AWS'} />
-                      <span className={cn('text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border', actionColor)}>
-                        {item.action}
-                      </span>
-                    </div>
+                  {/* Top Row: Provider + Risk + Status */}
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <ProviderBadge provider={item.provider?.toUpperCase() === 'AZURE' ? 'Azure' : item.provider?.toUpperCase() === 'GCP' ? 'GCP' : 'AWS'} />
 
                     <div className="flex items-center gap-1.5">
                       <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded border', riskColor)}>
-                        {item.risk_level} RISK
+                        {item.risk_level} Risk
                       </span>
                       {isApproved && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          ✓ APPROVED
+                          ✓ Approved
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Resource Identity */}
-                  <div className="mb-2.5">
-                    <div className="flex items-center justify-between gap-1.5 mb-1">
-                      <h3 className="font-semibold text-foreground text-sm truncate" title={item.resource_name || item.resource_id}>
-                        {item.resource_name || item.resource_id}
-                      </h3>
-                      <span className="text-[10px] bg-secondary/90 text-foreground px-2 py-0.5 rounded border border-border shrink-0 font-semibold">
-                        {getCategoryForRecommendation(item)}
+                  {/* Action-First Title & Clean Subtitle */}
+                  <div className="mb-3">
+                    <h3 className="font-semibold text-foreground text-sm truncate" title={item.resource_name || item.resource_id}>
+                      {formatActionTitle(item.action, item.resource_name || item.resource_id)}
+                    </h3>
+                    <div className="flex items-center justify-between gap-1.5 mt-1 text-[11px] text-muted-foreground">
+                      <span className="truncate">
+                        {getServiceForRecommendation(item)} · {getCategoryForRecommendation(item)}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate">
-                      <span className="font-semibold text-foreground/80 shrink-0">{getServiceForRecommendation(item)}</span>
-                      <span className="shrink-0 text-muted-foreground/60">·</span>
-                      <span className="font-mono truncate">{item.resource_id}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(item.resource_id);
+                          notify('Resource ID copied');
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground shrink-0"
+                        title={`Copy ID: ${item.resource_id}`}
+                      >
+                        <Copy size={10} />
+                        <span>ID</span>
+                      </button>
                     </div>
                   </div>
 
-                  {/* Hardware Transition */}
-                  {item.target_sku ? (
-                    <div className="p-2.5 rounded-lg bg-secondary/50 border border-border/80 flex items-center justify-between mb-3 text-xs font-mono">
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-muted-foreground uppercase font-sans font-medium">Current SKU</span>
-                        <strong className="text-foreground truncate max-w-[120px]">{item.current_sku || 'Standard'}</strong>
-                      </div>
-                      <ArrowRight size={14} className="text-primary shrink-0 mx-2" />
-                      <div className="flex flex-col items-end">
-                        <span className="text-[10px] text-emerald-400 uppercase font-sans font-medium">Target SKU</span>
-                        <strong className="text-emerald-400 font-bold truncate max-w-[130px]">{item.target_sku}</strong>
-                      </div>
+                  {/* Before -> After Highlight Strip */}
+                  <div className="p-2.5 rounded-lg bg-secondary/45 border border-border/80 flex items-center justify-between gap-2 mb-3 text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0 font-mono">
+                      <span className="text-muted-foreground truncate max-w-[95px]" title={item.current_sku || 'Current'}>
+                        {item.current_sku || 'Current'}
+                      </span>
+                      <ArrowRight size={13} className="text-primary shrink-0" />
+                      <strong className="text-foreground truncate max-w-[110px]" title={item.target_sku || item.action}>
+                        {item.target_sku || (item.action === 'TERMINATE' ? 'Remove' : 'Stop')}
+                      </strong>
                     </div>
-                  ) : (
-                    <div className="p-2 rounded-lg bg-secondary/30 border border-border/60 text-xs text-muted-foreground mb-3 flex items-center gap-1.5">
-                      <Info size={12} className="text-primary" />
-                      <span>{item.action === 'TERMINATE' ? 'Decommission idle asset' : 'Optimize configuration'}</span>
-                    </div>
-                  )}
-
-                  {/* Financial Metrics */}
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-primary/5 border border-primary/10 mb-3 text-xs">
-                    <div>
-                      <span className="text-[10px] text-muted-foreground block">CURRENT SPEND</span>
-                      <strong className="text-foreground font-semibold">{money(item.current_monthly_cost)}/mo</strong>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[10px] text-emerald-400 font-bold block">POTENTIAL SAVINGS</span>
-                      <strong className="text-emerald-400 font-bold text-sm">
-                        {money(item.estimated_monthly_savings)}/mo
+                    <div className="text-right shrink-0 pl-2 border-l border-border/70">
+                      <strong className="text-emerald-400 font-bold">
+                        Save {money(item.estimated_monthly_savings)}/mo
                       </strong>
                     </div>
                   </div>
 
-                  {/* Justification Snippet */}
-                  <p className="text-xs text-muted-foreground/90 line-clamp-3 leading-relaxed mb-3">
+                  {/* 1-2 line Reason */}
+                  <p className="text-xs text-muted-foreground/90 line-clamp-2 leading-relaxed">
                     {item.justification}
                   </p>
-
-                  {/* Remediation Runbook Command Box */}
-                  {item.remediation_command && (
-                    <div className="relative mb-3">
-                      <div className="rounded-lg bg-zinc-950 p-2 text-[11px] font-mono text-zinc-300 pr-8 overflow-x-auto border border-zinc-800">
-                        <code>{item.remediation_command}</code>
-                      </div>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => handleCopyCommand(item.remediation_command || '', item.resource_id)}
-                        className="absolute right-1 top-1 h-6 w-6 text-zinc-400 hover:text-white"
-                        title="Copy command"
-                      >
-                        {copiedId === item.resource_id ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                      </Button>
-                    </div>
-                  )}
                 </div>
 
                 {/* Card Actions Footer */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-border">
+                  {item.remediation_command && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleCopyCommand(item.remediation_command || '', item.resource_id)}
+                      className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground px-2"
+                      title="Copy CLI command"
+                    >
+                      {copiedId === item.resource_id ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                      <span>{copiedId === item.resource_id ? 'Copied' : 'Copy CLI'}</span>
+                    </Button>
+                  )}
+
                   <Button
                     variant="outline"
                     size="sm"
@@ -1793,7 +1785,7 @@ export function AiRecommendationsView() {
                     className="h-8 text-xs gap-1 flex-1 font-semibold hover:border-primary/50"
                   >
                     <Sparkles size={12} className="text-amber-400" />
-                    <span>View Details</span>
+                    <span>View Steps</span>
                   </Button>
 
                   <Button

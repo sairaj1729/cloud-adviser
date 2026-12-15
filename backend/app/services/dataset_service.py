@@ -5,17 +5,19 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.rule_engine.engine import RuleEngine
+from app.providers.synthetic_loader import load_synthetic_provider_snapshot
+from app.normalization.pipeline import ingest_and_normalize_snapshot
 
 logger = logging.getLogger(__name__)
 
 DATASET_REGISTRY = {
     "retail_2900": {
         "id": "retail_2900",
-        "name": "Mid-Market Retail",
-        "domain": "Retail Operations",
-        "description": "Mid-Market Omnichannel Retail (2,900 assets across AWS, Azure, GCP)",
-        "file": "data.json",
-        "item_count": 2900,
+        "name": "Multi-Cloud Environment",
+        "domain": "Cloud Operations",
+        "description": "300 Multi-Cloud Resources across AWS, Azure, and GCP (365-day spiky daily cost & usage)",
+        "file": "updated",
+        "item_count": 300,
         "icon": "Store"
     }
 }
@@ -74,33 +76,21 @@ class DatasetService:
         # 1. Check if resources are already seeded in MongoDB
         existing_res_count = await db.resources.count_documents({"dataset_id": dataset_id})
         if existing_res_count == 0:
-            logger.info(f"Seeding dataset '{dataset_id}' from {spec['file']} into db.resources...")
+            logger.info(f"Seeding dataset '{dataset_id}' from synthetic data/updated/* via Bronze->Silver pipeline...")
 
-            env_dir = os.environ.get("SYNTHETIC_DATA_DIR")
-            possible_paths = [
-                os.path.join(env_dir, spec["file"]) if env_dir else None,
-                os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", spec["file"])),
-                os.path.join("/app", "synthetic data", spec["file"]),
-                os.path.join("/synthetic data", spec["file"]),
-                os.path.join("synthetic data", spec["file"]),
-                os.path.join("..", "synthetic data", spec["file"]),
-                os.path.join(os.getcwd(), "synthetic data", spec["file"]),
-            ]
-            file_path = None
-            for p in possible_paths:
-                if p and os.path.exists(p):
-                    file_path = p
-                    break
+            providers = ["aws", "azure", "gcp"]
+            acc_ids: Dict[str, str] = {}
+            acc_identifiers = {
+                "aws": "synthetic-aws-account",
+                "azure": "synthetic-sub",
+                "gcp": "synthetic-project",
+            }
+            regions = {
+                "aws": "ap-south-1",
+                "azure": "centralindia",
+                "gcp": "asia-south1",
+            }
 
-            if not file_path:
-                raise FileNotFoundError(f"Dataset file not found: {spec['file']}")
-
-            with open(file_path, "r", encoding="utf-8") as fp:
-                raw_resources = json.load(fp)
-
-            # Ensure accounts exist in cloud_accounts
-            providers = set(r.get("provider", "aws").lower() for r in raw_resources)
-            acc_ids = {}
             for prov in providers:
                 acc_doc = await db.cloud_accounts.find_one({"user_id": user_id, "provider": prov})
                 if not acc_doc:
@@ -109,46 +99,41 @@ class DatasetService:
                         "provider": prov,
                         "display_name": f"{spec['name']} ({prov.upper()})",
                         "status": "connected",
-                        "account_identifier": f"acc-{dataset_id}-{prov}",
-                        "region": "us-east-1" if prov == "aws" else "eastus2" if prov == "azure" else "us-central1",
-                        "credential_type": "managed_dataset",
-                        "provider_config": {},
+                        "account_identifier": acc_identifiers[prov],
+                        "region": regions[prov],
+                        "credential_type": "synthetic_dataset",
+                        "is_synthetic": True,
+                        "provider_config": {"synthetic": True},
+                        "last_verified_at": now,
                         "created_at": now,
-                        "updated_at": now
+                        "updated_at": now,
                     }
                     res = await db.cloud_accounts.insert_one(new_acc)
                     acc_ids[prov] = str(res.inserted_id)
                 else:
                     acc_ids[prov] = str(acc_doc["_id"])
 
-            # Prepare documents to insert
-            docs = []
-            for item in raw_resources:
-                prov = item.get("provider", "aws").lower()
-                doc = {
-                    "user_id": user_id,
-                    "dataset_id": dataset_id,
-                    "cloud_account_id": item.get("cloud_account_id") or acc_ids.get(prov, "acc-default"),
-                    "provider": prov,
-                    "account_id": item.get("account_id") or f"{dataset_id}-{prov}",
-                    "resource_type": item.get("resource_type", "compute_instance"),
-                    "resource_id": item.get("resource_id") or f"res-{dataset_id}-{len(docs)}",
-                    "region": item.get("region") or "us-east-1",
-                    "name": item.get("name") or item.get("resource_id", "unnamed"),
-                    "configuration": item.get("configuration") or {},
-                    "tags": item.get("tags") or {},
-                    "metrics": item.get("metrics") or {},
-                    "cost": item.get("cost") or {"monthly": 0.0, "currency": "USD"},
-                    "last_synced_at": item.get("last_synced_at") or now.isoformat()
-                }
-                docs.append(doc)
+                raw_payload = load_synthetic_provider_snapshot(prov)
+                await ingest_and_normalize_snapshot(
+                    db=db,
+                    payload=raw_payload,
+                    user_id=user_id,
+                    cloud_account_id=acc_ids[prov],
+                    account_id=acc_identifiers[prov],
+                )
 
-            # Insert in chunks of 1000
-            for i in range(0, len(docs), 1000):
-                chunk = docs[i:i + 1000]
-                await db.resources.insert_many(chunk)
+            # Tag normalized resources & daily telemetry with dataset_id
+            await db.resources.update_many(
+                {"user_id": user_id, "dataset_id": {"$exists": False}},
+                {"$set": {"dataset_id": dataset_id}},
+            )
+            await db.daily_telemetry.update_many(
+                {"user_id": user_id, "dataset_id": {"$exists": False}},
+                {"$set": {"dataset_id": dataset_id}},
+            )
 
-            logger.info(f"Inserted {len(docs)} resources for dataset '{dataset_id}'.")
+            total_res = await db.resources.count_documents({"dataset_id": dataset_id})
+            logger.info(f"Normalized {total_res} resources for dataset '{dataset_id}'.")
 
         # 2. Check if findings are already generated in db.findings
         existing_findings_count = await db.findings.count_documents({"dataset_id": dataset_id})
