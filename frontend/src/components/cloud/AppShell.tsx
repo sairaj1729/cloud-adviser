@@ -54,9 +54,9 @@ const pageDescriptions: Record<string,string> = {
   '/':'Your cloud spend, in focus.',
   '/cost-usage':'Explore where your cloud budget goes.',
   '/unused-services':'Spot services that may no longer be needed.',
-  '/low-utilization':'Monitor fleet-wide CPU & memory utilization across all capacity bands.',
+  '/low-utilization':'Monitor CPU & memory utilization across all usage levels.',
   '/recommendations':'Clear next steps to reduce cloud spend.',
-  '/ai-recommendations':'LLM-driven fleet rightsizing, SKU transitions, and automated CLI runbooks.',
+  '/ai-recommendations':'AI-powered rightsizing, instance changes, and ready-to-run CLI commands.',
   '/account':'Your workspace and cloud connections.'
 };
 
@@ -130,7 +130,7 @@ function DatasetSelector({
         <Button
           variant="outline"
           className="h-9 gap-2 border-border bg-card px-2.5 sm:px-3 text-xs sm:text-sm font-medium hover:bg-accent/40"
-          title="Switch cloud fleet scope"
+          title="Switch cloud environment"
         >
           {isSwitching ? (
             <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
@@ -138,7 +138,7 @@ function DatasetSelector({
             renderIcon(activeDataset.icon)
           )}
           <span className="truncate max-w-[110px] sm:max-w-[170px] text-foreground font-semibold">
-            {isSwitching ? 'Evaluating Fleet...' : activeDataset.name}
+            {isSwitching ? 'Loading...' : activeDataset.name}
           </span>
           <span className="hidden lg:inline text-[11px] text-muted-foreground font-normal bg-secondary px-1.5 py-0.5 rounded border border-border">
             {activeDataset.item_count ? `${activeDataset.item_count.toLocaleString()} assets` : '10,000 assets'}
@@ -235,7 +235,7 @@ export function AppShell({children}: {children:ReactNode}) {
   const [datasetsList, setDatasetsList] = useState<DatasetMeta[]>([
     {
       id: "retail_2900",
-      name: "Mid-Market Retail Fleet",
+      name: "Mid-Market Retail",
       domain: "Retail Operations",
       description: "Mid-Market Omnichannel Retail (2,900 assets across AWS, Azure, GCP)",
       file: "data.json",
@@ -386,7 +386,7 @@ export function AppShell({children}: {children:ReactNode}) {
         setDatasetsList(refreshedList);
       }
       setLastSynced('Just now');
-      setNotice(`Fleet synced: ${summary.total_resources?.toLocaleString() || '10,000'} resources analyzed, ${live.recommendations.length} recommendations, $${summary.estimated_monthly_savings?.toLocaleString()}/mo potential savings.`);
+      setNotice(`Synced: ${summary.total_resources?.toLocaleString() || '10,000'} resources analyzed, ${live.recommendations.length} recommendations, $${summary.estimated_monthly_savings?.toLocaleString()}/mo potential savings.`);
     } catch (err: any) {
       setLastSynced('Just now');
       setNotice('Backend sync attempted: ' + (err?.message || 'offline'));
@@ -407,12 +407,12 @@ export function AppShell({children}: {children:ReactNode}) {
     '/account': 'Account Settings',
   };
   const activeDescriptions: Record<string, string> = {
-    '/': `Multi-cloud fleet spend, waste rate, and top optimization insights across AWS, Azure, and GCP.`,
+    '/': `Multi-cloud spend, savings opportunity, and top insights across AWS, Azure, and GCP.`,
     '/cost-usage': `Explore where your ${cloud} budget goes.`,
     '/unused-services': `Spot ${cloud} services that may no longer be needed.`,
-    '/low-utilization': `Monitor ${cloud} CPU & memory utilization across all capacity bands.`,
+    '/low-utilization': `Monitor ${cloud} CPU & memory utilization across all usage levels.`,
     '/recommendations': `Clear next steps to reduce ${cloud} spend.`,
-    '/ai-recommendations': `Deep LLM-driven fleet rightsizing, hardware transitions, and automated CLI runbooks.`,
+    '/ai-recommendations': `AI-powered rightsizing, instance changes, and ready-to-run CLI commands.`,
     '/account': 'Your workspace and cloud connections.'
   };
 
@@ -436,7 +436,7 @@ export function AppShell({children}: {children:ReactNode}) {
                     <div className="workspace-icon">{user ? initials : 'CA'}</div>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold truncate">{user ? user.name : 'Cloud Workspace'}</div>
-                      <div className="text-[11px] text-muted-foreground truncate">{user ? user.email : 'Multi-Cloud Fleet'}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">{user ? user.email : 'Multi-Cloud'}</div>
                     </div>
                     <MoreHorizontal size={16} className="ml-auto text-muted-foreground"/>
                   </div>
@@ -480,7 +480,7 @@ export function AppShell({children}: {children:ReactNode}) {
               <div className="flex items-center gap-2">
                 <span className="hidden lg:flex items-center gap-1.5 text-[11px] text-muted-foreground mr-1">
                   <span className={cn("h-1.5 w-1.5 rounded-full", isFetching ? "bg-primary animate-ping" : isLiveBackend ? "bg-success" : "bg-primary")}/>
-                  {isFetching ? 'Syncing Cloud Fleet...' : 'Cloud Fleet Connected'}
+                  {isFetching ? 'Syncing...' : 'Connected'}
                 </span>
                 <DatasetSelector
                   datasets={datasetsList}
@@ -540,7 +540,7 @@ export function AppShell({children}: {children:ReactNode}) {
                 <div className="heading-actions">
                   <div className="sync-caption">
                     <span className={cn("h-1.5 w-1.5 rounded-full", isFetching ? "bg-primary animate-ping" : isLiveBackend ? "bg-success" : "bg-primary")}/>
-                    {isFetching ? "Evaluating Multi-Cloud Fleet..." : (dataset.scenario?.name || 'Multi-Cloud Fleet')}
+                    {isFetching ? "Loading..." : (dataset.scenario?.name || 'Multi-Cloud')}
                     <span className="mx-1 text-border">·</span>
                     {isFetching ? "Syncing..." : `Last synced ${lastSynced}`}
                   </div>

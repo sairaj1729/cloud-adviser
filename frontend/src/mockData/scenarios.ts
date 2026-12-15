@@ -13,7 +13,7 @@ export type Scenario = {
 export const scenarios: Scenario[] = [
   {
     id: 'retail_2900',
-    name: 'Mid-Market Retail Fleet',
+    name: 'Mid-Market Retail',
     domain: 'Retail Operations',
     tagline: '2,900 Multi-Cloud Assets across AWS, Azure, GCP',
     synthetic: true,

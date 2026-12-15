@@ -29,7 +29,7 @@ export function CostViewSkeleton({ dashboard, cloud }: { dashboard?: boolean; cl
           <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
           <span><strong>Fetching {cloud} cloud analytics...</strong> Calculating spend metrics, resource utilization, and optimization opportunities.</span>
         </div>
-        <span className="loading-pulse-badge hidden sm:inline-flex">Live Telemetry</span>
+        <span className="loading-pulse-badge hidden sm:inline-flex">Live Data</span>
       </div>
 
       <div className="toolbar-row">
@@ -170,7 +170,7 @@ export function UnusedViewSkeleton({ cloud }: { cloud: CloudType }) {
       <div className="callout border-primary/20 bg-primary/5 py-2.5 px-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5 text-xs text-foreground">
           <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
-          <span><strong>Scanning {cloud} services for inactivity signals...</strong> Analyzing CloudWatch / Azure Monitor / Cloud Logging telemetry.</span>
+          <span><strong>Scanning {cloud} services for inactive resources...</strong> Checking CloudWatch, Azure Monitor, and Cloud Logging usage.</span>
         </div>
         <span className="loading-pulse-badge hidden sm:inline-flex">Evaluating Rules</span>
       </div>
@@ -229,7 +229,7 @@ export function UtilizationViewSkeleton({ cloud }: { cloud: CloudType }) {
           <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
           <span><strong>Evaluating resource rightsizing opportunities for {cloud}...</strong> Inspecting CPU & memory thresholds across instances.</span>
         </div>
-        <span className="loading-pulse-badge hidden sm:inline-flex">Telemetry Analysis</span>
+        <span className="loading-pulse-badge hidden sm:inline-flex">Analyzing Usage</span>
       </div>
 
       <div className="util-top">
@@ -471,7 +471,7 @@ export function DashboardView() {
           <div className="kpi-value">{savingOppPct}%</div>
           <div className="kpi-foot">
             <span className="text-muted-foreground">
-              {executiveSummary.highPriorityCount} High priority · {executiveSummary.aiRecommendationsCount} AI runbooks
+              {executiveSummary.highPriorityCount} High priority · {executiveSummary.aiRecommendationsCount} AI recommendations
             </span>
           </div>
         </div>
@@ -601,7 +601,7 @@ export function DashboardView() {
         <section className="surface table-surface lg:col-span-7">
           <SectionHeading
             title="Top optimization opportunities"
-            detail="Highest monthly savings across your multi-cloud fleet"
+            detail="Highest monthly savings across your cloud accounts"
             action={
               <Button variant="ghost" size="sm" asChild className="text-xs text-primary gap-1 h-7">
                 <Link to="/recommendations">
@@ -699,7 +699,7 @@ export function DashboardView() {
 
         <Link to="/low-utilization" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fleet Utilization</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Resource Utilization</span>
             <p className="text-xs text-foreground mt-1">{executiveSummary.utilizationCount} tracked workloads across all CPU/RAM bands</p>
           </div>
           <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
@@ -860,7 +860,7 @@ export function UtilizationView() {
      <div className="surface util-insight">
        <span className="summary-icon green"><TrendingDown size={22}/></span>
        <div>
-         <span className="overline">{filter === 'All' ? 'ALL' : filter} FLEET SUMMARY</span>
+         <span className="overline">{filter === 'All' ? 'ALL' : filter} USAGE SUMMARY</span>
          <strong>{totalSavings > 0 ? money(totalSavings) : `${avgCpu}% avg CPU`}{totalSavings > 0 && <small>/month</small>}</strong>
          <p>
            Showing {rows.length} {filter === 'All' ? '' : filter + ' '}resources
@@ -871,7 +871,7 @@ export function UtilizationView() {
      </div>
    </div>
    <section className="surface table-surface">
-     <SectionHeading title={`${filter === 'All' ? 'Multi-Cloud' : filter} fleet utilization`} detail={`Inspect CPU and memory load across all ${filter === 'All' ? 'cloud' : filter} capacity bands`} action={<span className="count-tag">{rows.length} RESOURCES</span>}/>
+     <SectionHeading title={`${filter === 'All' ? 'Multi-Cloud' : filter} resource utilization`} detail={`Inspect CPU and memory load across all ${filter === 'All' ? 'cloud' : filter} usage levels`} action={<span className="count-tag">{rows.length} RESOURCES</span>}/>
 
      <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3" role="group" aria-label="Utilization threshold filter">
        {bandOptions.map(opt => (
@@ -1106,7 +1106,7 @@ export function RecommendationsView() {
                 title="Open deep AI analysis modal"
               >
                 <Sparkles size={13} className="text-amber-400" />
-                <span>AI Runbook</span>
+                <span>AI Advisor</span>
               </Button>
             </div>
           </article>
@@ -1204,7 +1204,7 @@ export function RecommendationsView() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Deep telemetry synthesis, target SKU selection, and copyable CLI commands are available via the AI advisor.
+              Detailed usage analysis, target instance suggestions, and copyable CLI commands are available in the AI advisor.
             </p>
           </div>
 
@@ -1331,11 +1331,11 @@ export function AiRecommendationsView() {
     fetchRecommendations();
   }, [filter, actionFilter, activeDatasetId]);
 
-  // Run AI Fleet Analysis across open rule engine findings
+  // Run AI Analysis across open rule engine findings
   const handleBatchAiAnalysis = async () => {
     setBatchAnalyzing(true);
     try {
-      notify(`Running AI Fleet Analysis on ${filter === 'All' ? 'multi-cloud' : filter} findings via active LLM...`);
+      notify(`Running AI Analysis on ${filter === 'All' ? 'multi-cloud' : filter} findings...`);
       const res = await apiBatchGenerateAIRecommendations(
         15,
         filter === 'All' ? undefined : filter,
@@ -1351,10 +1351,10 @@ export function AiRecommendationsView() {
         });
       }
       await fetchRecommendations(true);
-      notify(`✨ AI Fleet Analysis complete: ${res.recommendations_generated} recommendations synthesized, saving ${money(res.total_estimated_monthly_savings)}/mo!`);
+      notify(`✨ AI Analysis complete: ${res.recommendations_generated} recommendations generated, saving ${money(res.total_estimated_monthly_savings)}/mo!`);
     } catch (err: any) {
       console.error('Batch AI analysis error:', err);
-      notify(`AI batch error: ${err?.message || 'Failed to complete fleet analysis'}`);
+      notify(`AI batch error: ${err?.message || 'Failed to complete analysis'}`);
     } finally {
       setBatchAnalyzing(false);
     }
@@ -1366,7 +1366,7 @@ export function AiRecommendationsView() {
     navigator.clipboard.writeText(command);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
-    notify('Remediation command copied to clipboard!');
+    notify('CLI command copied to clipboard!');
   };
 
   // Quick Approve Card
@@ -1389,7 +1389,7 @@ export function AiRecommendationsView() {
       title: `AI ${item.action} (${item.target_sku || 'Optimized'})`,
       provider: (item.provider?.toUpperCase() === 'AWS' ? 'AWS' : item.provider?.toUpperCase() === 'AZURE' ? 'Azure' : 'GCP'),
       problem: item.justification,
-      evidence: `30-day telemetry indicates resource is suitable for ${item.action}.`,
+      evidence: `30-day usage data indicates resource is suitable for ${item.action}.`,
       savings: item.estimated_monthly_savings,
       cost: item.current_monthly_cost,
       priority: (item.risk_level?.toUpperCase() === 'HIGH' ? 'High' : item.risk_level?.toUpperCase() === 'MEDIUM' ? 'Medium' : 'Low'),
@@ -1454,11 +1454,11 @@ export function AiRecommendationsView() {
         <div className="rec-feature-content">
           <div className="rec-feature-eyebrow flex items-center gap-1.5 text-primary font-bold">
             <Sparkles size={14} className="text-amber-400" />
-            <span>AI FINOPS ADVISOR · MULTI-CLOUD FLEET SYNTHESIS</span>
+            <span>AI FINOPS ADVISOR · MULTI-CLOUD OPTIMIZATION</span>
           </div>
           <strong>{money(totalSavings)}<span>/mo</span></strong>
           <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-            Autonomous multi-cloud optimization synthesized from 30-day CPU/RAM utilization, disk IOPS, and cloud pricing models.
+            AI-powered optimization based on 30-day CPU/RAM usage, disk IOPS, and cloud pricing.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-3">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
@@ -1497,7 +1497,7 @@ export function AiRecommendationsView() {
             ) : (
               <Sparkles size={14} className="text-amber-300 animate-pulse" />
             )}
-            <span>{batchAnalyzing ? 'Analyzing Fleet...' : '✨ Run AI Fleet Analysis'}</span>
+            <span>{batchAnalyzing ? 'Analyzing...' : '✨ Run AI Analysis'}</span>
           </Button>
         </div>
       </div>
@@ -1652,7 +1652,7 @@ export function AiRecommendationsView() {
           <h3 className="font-semibold text-foreground text-base">No AI Recommendations Found</h3>
           <p className="text-xs text-muted-foreground max-w-md">
             {recommendations.length === 0 
-              ? "Run AI Fleet Analysis to synthesize findings and generate rightsizing recommendations using Gemini 2.5 Flash / Groq."
+              ? "Run AI Analysis to review findings and generate rightsizing recommendations."
               : "No recommendations matched your current filters. Try resetting provider, action, or risk criteria."}
           </p>
           {recommendations.length === 0 && (
@@ -1663,7 +1663,7 @@ export function AiRecommendationsView() {
               className="mt-2 gap-2 bg-primary text-primary-foreground font-semibold"
             >
               <Sparkles size={14} className="text-amber-300" />
-              <span>Run First Fleet Analysis</span>
+              <span>Run AI Analysis</span>
             </Button>
           )}
         </div>
@@ -1793,7 +1793,7 @@ export function AiRecommendationsView() {
                     className="h-8 text-xs gap-1 flex-1 font-semibold hover:border-primary/50"
                   >
                     <Sparkles size={12} className="text-amber-400" />
-                    <span>Deep Runbook</span>
+                    <span>View Details</span>
                   </Button>
 
                   <Button

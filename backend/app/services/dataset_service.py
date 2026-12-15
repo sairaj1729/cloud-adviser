@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 DATASET_REGISTRY = {
     "retail_2900": {
         "id": "retail_2900",
-        "name": "Mid-Market Retail Fleet",
+        "name": "Mid-Market Retail",
         "domain": "Retail Operations",
         "description": "Mid-Market Omnichannel Retail (2,900 assets across AWS, Azure, GCP)",
         "file": "data.json",

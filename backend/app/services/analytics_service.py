@@ -544,9 +544,9 @@ class AnalyticsService:
 
         spec = DATASET_REGISTRY.get(active_dataset_id, {
             "id": active_dataset_id,
-            "name": "Cloud Multi-Cloud Fleet",
+            "name": "Multi-Cloud",
             "domain": "Enterprise Cloud",
-            "description": "Multi-Cloud Fleet"
+            "description": "Multi-Cloud"
         })
 
         # 7. Executive Summary (100% real MongoDB aggregations)
