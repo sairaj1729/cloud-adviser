@@ -22,58 +22,58 @@ Each file simulates **365 days** (`2026-01-01` to `2027-01-01`) of realistic mul
 | Parameter | Current Value | Configurable? |
 |---|---|---|
 | Providers | `aws`, `azure`, `gcp` | Yes |
-| Resources per provider | `10` compute instances (`30` total) | Yes |
+| Resources per provider | `100` (`60` compute, `20` storage, `20` database; `300` total) | Yes |
 | Time period | `2026-01-01` to `2027-01-01` (`365` days) | Yes |
-| Granularity | `1` record per resource per day (`3,650` cost + `3,650` metric rows per cloud; `10,950` total) | Yes |
+| Granularity | `1` record per resource per day (`36,500` cost + `36,500` metric rows per cloud; `109,500` total) | Yes |
 | Currency | `USD` | Yes |
 | Regions / Zones | AWS: `ap-south-1a` · Azure: `centralindia` · GCP: `asia-south1-a` | Yes |
+| Generator Script | [generate_updated_synthetic.py](file:///d:/Internship/Cloud/backend/scripts/generate_updated_synthetic.py) (`seed = 42`) | Yes |
 
 ---
 
-## 3. Inventory & SKU Catalog
-Each provider deploys an identical **10-instance workload mix** (`2` production web, `2` production database, `2` production API, `2` development web, `2` testing worker):
+## 3. Inventory & SKU Catalog (100 Resources per Cloud)
+Each provider deploys an identical **100-resource mix** covering all **18 FinOps rules** in `backend/rules.json`:
 
-| Slot | Name Pattern | Environment | Workload | Team | AWS SKU (vCPU / RAM) | Azure SKU | GCP SKU (vCPU / RAM) |
-|---|---|---|---|---|---|---|---|
-| 001, 006 | `production-web-*` | `production` | `web` | `platform` | `t3.small` (2 / 2 GB) | `Standard_B2s` | `e2-small` (2 / 2 GB) |
-| 002, 007 | `production-database-*` | `production` | `database` | `platform` | `m5.large` (2 / 8 GB) | `Standard_D4s_v5` | `e2-standard-4` (4 / 16 GB) |
-| 003, 008 | `production-api-*` | `production` | `api` | `platform` | `t3.medium` (2 / 4 GB) | `Standard_D2s_v5` | `e2-medium` (2 / 4 GB) |
-| 004, 009 | `development-web-*` | `development` | `web` | `platform` | `t3.small` (2 / 2 GB) | `Standard_B2s` | `e2-small` (2 / 2 GB) |
-| 005, 010 | `testing-worker-*` | `testing` | `worker` | `platform` | `t3.small` (2 / 2 GB) | `Standard_B2s` | `e2-small` (2 / 2 GB) |
+| Resource Type | Count / Cloud | Band / Profile | AWS SKU | Azure SKU | GCP SKU |
+|---|---|---|---|---|---|
+| `compute_instance` | `10` | Idle (`1.5% – 4.2%` base CPU) | `t3.small` | `Standard_B2s` | `e2-small` |
+| `compute_instance` | `20` | Underutilized (`8% – 21%` base CPU) | `t3.small` | `Standard_B2s` | `e2-small` |
+| `compute_instance` | `20` | Optimal (`35% – 62%` base CPU) | `t3.medium` | `Standard_D2s_v5` | `e2-medium` |
+| `compute_instance` | `10` | High-load (`72% – 88%` base CPU) | `m5.large` | `Standard_D4s_v5` | `e2-standard-4` |
+| `storage` (`block_storage` / `storage_volume`) | `8` | Unattached snapshot (`volume_type: snapshot`) | `ebs-snapshot` | `Standard_LRS` | `pd-standard` |
+| `storage` (`block_storage` / `storage_volume`) | `12` | Active volume (`gp3` / `Premium_LRS` / `pd-ssd`) | `gp3` | `Premium_LRS` | `pd-ssd` |
+| `database` | `10` | Underutilized DB (`10% – 29%` base CPU) | `db.t3.medium` | `GP_Gen5_2` | `db-n1-standard-2` |
+| `database` | `10` | Optimal / Active DB (`44% – 74%` base CPU) | `db.r5.large` | `GP_Gen5_4` | `db-n1-standard-4` |
 
 ---
 
-## 4. Daily Cost & Utilization Profiles
+## 4. Daily Cost & Spiky Utilization Profiles
 
 ### 4.1 Daily Cost Distribution (`USD/day`)
-Daily costs are generated around a workload/SKU baseline with **±4% daily variance**:
+Daily costs use a workload/SKU baseline with 90-day seasonality (`±8%`), daily jitter (`0.92x–1.08x`), and **cost spikes (`1.35x–2.10x`)** on spike days (storage volumes stay steady at `±4%`):
 
-| Workload Profile | Target Daily Avg | Observed Daily Range | 30-Day Monthly Total | 365-Day Annual Total |
-|---|---|---|---|---|
-| `production / web` | `~$0.60` | `$0.576 – $0.624` | `~$18.00` | `~$219.00` |
-| `production / api` | `~$1.20` | `$1.152 – $1.248` | `~$36.00` | `~$438.00` |
-| `production / database` | `~$2.40` | `$2.304 – $2.496` | `~$72.00` | `~$876.00` |
-| `development / web` | `~$0.27` | `$0.259 – $0.281` | `~$8.10` | `~$98.50` |
-| `testing / worker` | `~$0.27` | `$0.259 – $0.281` | `~$8.10` | `~$98.50` |
+| Profile | Base Daily Cost | Approximate Monthly Cost |
+|---|---|---|
+| Compute — Idle (`testing / worker`) | `~$0.24 – $0.35` | `~$7 – $11/mo` |
+| Compute — Underutilized (`development / web`) | `~$0.55 – $0.81` | `~$17 – $25/mo` |
+| Compute — Optimal (`production / api`) | `~$1.15 – $1.69` | `~$35 – $51/mo` |
+| Compute — High-load (`production / web`) | `~$2.04 – $3.00` | `~$61 – $90/mo` |
+| Storage — Snapshot / Active Volume | `~$0.15 – $1.40` | `~$4.50 – $42/mo` |
+| Database — Underutilized / Active (`>$100/mo`) | `~$3.60 – $7.50` | `~$108 – $225/mo` |
 
-### 4.2 Daily Utilization Metrics
+### 4.2 Daily Utilization Metrics & Spiky Behavior
 Each daily metric record (`12:00:00Z`) includes **6 signals**:
-- `cpu_percent` / `CPUUtilizationPercent` (`1.0% – 100.0%`)
-- `memory_percent` / `MemoryUtilizationPercent` (`5.0% – 100.0%`)
+- `cpu_percent` / `CPUUtilizationPercent` (`0.0% – 97.5%`)
+- `memory_percent` / `MemoryUtilizationPercent` (`0.0% – 96.0%`)
 - `network_in_mb` / `NetworkInMB`
 - `network_out_mb` / `NetworkOutMB`
 - `disk_read_ops` / `DiskReadOps`
 - `disk_write_ops` / `DiskWriteOps`
 
-Observed workload profiles across all 3 clouds:
-
-| Workload Profile | Avg CPU | CPU Range | Avg Memory | Memory Range | FinOps Role |
-|---|---|---|---|---|---|
-| `testing / worker` | `~7.6% – 8.8%` | `1.0% – 31.6%` | `~22.0% – 23.0%` | `5.0% – 44.8%` | Low-utilization / rightsize candidate |
-| `development / web` | `~10.3% – 11.0%` | `1.0% – 34.1%` | `~24.6% – 25.4%` | `5.0% – 46.2%` | Underutilized non-prod candidate |
-| `production / web` | `~20.4% – 21.9%` | `1.0% – 44.2%` | `~36.0% – 36.3%` | `14.6% – 58.8%` | Moderate / rightsize candidate |
-| `production / api` | `~31.2% – 31.6%` | `1.9% – 56.8%` | `~45.7% – 46.8%` | `23.8% – 70.1%` | Optimal baseline workload |
-| `production / database` | `~49.5% – 50.5%` | `18.6% – 76.6%` | `~64.3% – 65.3%` | `36.5% – 87.5%` | High-utilization stateful DB |
+**Spiky & Seasonal Modeling**:
+- **Weekday vs Weekend**: `0.72x` on weekends, `1.06x` on weekdays (for compute & databases).
+- **Seasonal Drift**: `±8%` sinusoidal 90-day wave across the year.
+- **Traffic & Cost Spikes**: `10–16` random spike days per resource per year with `1.65x–2.75x` CPU/network/disk bursts (plus a recent spike in the last 14 days on `~15%` of resources for anomaly detection). Idle VMs are clamped to `0.8% – 4.8%` so they still trigger idle rules reliably.
 
 ---
 
