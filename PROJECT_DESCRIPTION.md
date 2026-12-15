@@ -8,8 +8,7 @@
 
 ---
 
-## 1. Executive Summary & Problem Statement
-
+## 1. Executive Summary & Problem Statem
 Modern enterprise cloud adoption across **Amazon Web Services (AWS)**, **Microsoft Azure**, and **Google Cloud Platform (GCP)** introduces massive infrastructure sprawl. Engineering teams frequently deploy oversized compute instances, leave unattached storage volumes running post-migration, abandon idle staging databases, and fail to configure object storage lifecycle policies.
 
 ### The Core Challenges:
