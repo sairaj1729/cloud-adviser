@@ -31,7 +31,7 @@ Analyze the following block/managed storage volume with low IOPS or throughput t
   "target_sku": "<target storage tier, e.g. gp3 or StandardSSD_LRS>",
   "estimated_monthly_savings": <float>,
   "risk_level": "LOW",
-  "justification": "<explanation comparing observed IOPS vs provisioned tier capability>",
+  "justification": "<1-2 short plain-English sentences explaining recent disk activity and the proposed storage type>",
   "remediation_steps": [
     "<step 1: verify peak IOPS does not exceed target tier>",
     "<step 2: execute online volume tier modification without downtime>"

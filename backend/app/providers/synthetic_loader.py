@@ -3,13 +3,13 @@ import os
 from typing import Any, Dict, Optional
 
 BASE_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", "updated")
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", "latest data")
 )
 
 PROVIDER_FILES = {
-    "aws": "aws_synthetic.json",
-    "azure": "azure_synthetic.json",
-    "gcp": "gcp_synthetic.json",
+    "aws": "aws_retail_synthetic_2026.json",
+    "azure": "azure_retail_synthetic_2026.json",
+    "gcp": "gcp_retail_synthetic_2026.json",
 }
 
 
@@ -44,7 +44,12 @@ def load_synthetic_provider_snapshot(
 
     # Filter daily_cost by date range
     daily_cost = payload.get("daily_cost", {})
-    if prov == "aws":
+    if "records" in daily_cost:
+        daily_cost = {
+            **daily_cost,
+            "records": [r for r in daily_cost.get("records", []) if in_range(r.get("date", ""))],
+        }
+    elif prov == "aws":
         results = daily_cost.get("response", {}).get("ResultsByTime", [])
         daily_cost = {
             **daily_cost,
@@ -70,12 +75,18 @@ def load_synthetic_provider_snapshot(
 
     # Filter daily_metrics by date range
     daily_metrics = payload.get("daily_metrics", {})
-    metric_rows = daily_metrics.get("data", [])
-    ts_key = "Timestamp" if prov == "aws" else "timestamp"
-    daily_metrics = {
-        **daily_metrics,
-        "data": [m for m in metric_rows if in_range(m.get(ts_key, ""))],
-    }
+    if "records" in daily_metrics:
+        daily_metrics = {
+            **daily_metrics,
+            "records": [m for m in daily_metrics.get("records", []) if in_range(m.get("timestamp", ""))],
+        }
+    else:
+        metric_rows = daily_metrics.get("data", [])
+        ts_key = "Timestamp" if prov == "aws" else "timestamp"
+        daily_metrics = {
+            **daily_metrics,
+            "data": [m for m in metric_rows if in_range(m.get(ts_key, ""))],
+        }
 
     return {
         **payload,

@@ -28,11 +28,11 @@ class MockLLMProvider(BaseLLMProvider):
                 "estimated_monthly_savings": 120.0,
                 "estimated_savings_percentage": 100.0,
                 "risk_level": "LOW",
-                "justification": "Resource telemetry displays sustained 0% CPU utilization and zero I/O over the lookback window. Stopping this idle instance avoids compute spend without data loss.",
+                "justification": "This server had no CPU or disk activity during the review period. Stopping it can lower running costs without deleting its data.",
                 "remediation_steps": [
-                    "Verify with system owner that instance is not scheduled for batch jobs",
-                    "Take a snapshot backup of associated root and data disks",
-                    "Execute instance stop command via CLI or Cloud Console"
+                    "Confirm with the owner that no scheduled task still needs it",
+                    "Back up its attached disks",
+                    "Stop it in the cloud console"
                 ],
                 "remediation_command": "aws ec2 stop-instances --instance-ids ${RESOURCE_ID}"
             }
@@ -43,11 +43,11 @@ class MockLLMProvider(BaseLLMProvider):
                 "estimated_monthly_savings": 45.0,
                 "estimated_savings_percentage": 100.0,
                 "risk_level": "LOW",
-                "justification": "Block storage volume has remained unattached to any virtual machine for over 14 days, accumulating unutilized storage fees.",
+                "justification": "This disk has not been connected to a server for over 14 days, but it still costs money.",
                 "remediation_steps": [
-                    "Confirm volume is not part of a detached snapshot restore strategy",
-                    "Create an archival snapshot before deletion",
-                    "Delete unattached block volume"
+                    "Check that you do not need this disk to restore data",
+                    "Back up the disk before removing it",
+                    "Remove the disk"
                 ],
                 "remediation_command": "aws ec2 delete-volume --volume-id ${RESOURCE_ID}"
             }
@@ -58,11 +58,11 @@ class MockLLMProvider(BaseLLMProvider):
                 "estimated_monthly_savings": 35.0,
                 "estimated_savings_percentage": 30.0,
                 "risk_level": "LOW",
-                "justification": "Volume IOPS and throughput remain well below provisioned tier limits. Migrating to standard gp3 storage provides identical baseline performance at lower cost.",
+                "justification": "Disk read and write activity is far below what the current storage type can handle. Switching to gp3 may lower the cost while keeping typical performance.",
                 "remediation_steps": [
-                    "Review 30-day peak IOPS requirements",
-                    "Modify volume type to gp3 with baseline 3,000 IOPS and 125 MB/s",
-                    "Monitor volume performance for 48 hours"
+                    "Check the highest disk activity from the last 30 days",
+                    "Switch to gp3 (3,000 read/write operations per second; 125 MB/s data speed)",
+                    "Check disk performance for 48 hours after the change"
                 ],
                 "remediation_command": "aws ec2 modify-volume --volume-id ${RESOURCE_ID} --volume-type gp3"
             }
@@ -74,11 +74,11 @@ class MockLLMProvider(BaseLLMProvider):
                 "estimated_monthly_savings": 75.0,
                 "estimated_savings_percentage": 45.0,
                 "risk_level": "LOW",
-                "justification": "Resource exhibits average CPU utilization under 20% with low memory demand. Downsizing to a modern generation instance yields 45% savings while maintaining adequate headroom.",
+                "justification": "CPU use averages below 20%, and memory use is low. A smaller, newer size could save 45% and still meet demand.",
                 "remediation_steps": [
-                    "Schedule a brief maintenance window for instance restart",
-                    "Update instance type attribute in Terraform or cloud configuration",
-                    "Verify application health and metrics after resize"
+                    "Choose a quiet time to restart the server",
+                    "Update the server size in your cloud configuration or in the cloud console",
+                    "After resizing, make sure your application works normally and check its usage"
                 ],
                 "remediation_command": "aws ec2 modify-instance-attribute --instance-id ${RESOURCE_ID} --instance-type t4g.xlarge"
             }

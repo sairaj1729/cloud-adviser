@@ -230,9 +230,9 @@ export function ConnectionsPanel() {
     setBusy(c.id);
     try {
       const summary = await apiScanAccount(c.id);
-      notify(`Scan completed for ${c.name}: ${summary.resources_scanned} resources scanned, ${summary.findings_created} findings generated ($${summary.estimated_monthly_savings}/mo savings).`);
+      notify(`${c.name}: scanned ${summary.resources_scanned} resources, found ${summary.findings_created} recommendations, with $${summary.estimated_monthly_savings}/mo possible savings.`);
     } catch (err: any) {
-      notify(`Scan workflow triggered for ${c.name}.`);
+      notify(`Couldn't scan ${c.name}: ${err?.message || 'Please try again.'}`);
     } finally {
       setBusy(null);
     }
@@ -240,7 +240,7 @@ export function ConnectionsPanel() {
 
   return <>
     <section className="surface account-section">
-      <SectionHeading title="Cloud connections" detail="Connect read-only access to your cloud providers" />
+      <SectionHeading title="Cloud connections" detail="Connect accounts to view costs and resources" />
       <div className="provider-cards">
         {(['AWS', 'Azure', 'GCP'] as CloudType[]).map(p => {
           const count = conns.filter(c => c.provider === p).length;
@@ -254,12 +254,12 @@ export function ConnectionsPanel() {
     </section>
 
     <section className="surface account-section">
-      <SectionHeading title="Connected accounts" detail={`${conns.length} connection${conns.length === 1 ? '' : 's'} in this workspace`} />
+      <SectionHeading title="Connected accounts" />
       {conns.length === 0 ? <div className="empty-state"><Cloud size={25} /><strong>No connections yet</strong><span>Connect a provider above to start analysing spend.</span></div> :
         <div className="connection-list">{conns.map(c => <div className="connection-row conn-row" key={c.id}>
           <span className={cn('connection-icon', c.provider.toLowerCase())}><Cloud size={21} /></span>
-          <div className="min-w-0"><strong>{c.name} <span className="text-muted-foreground font-normal">· {c.provider}</span></strong><small>{c.ref} · Last synced {c.lastSync}</small>
-            {c.status === 'Error' && <small className="conn-error-text">Access could not be verified. Check the read-only role, then test again.</small>}</div>
+          <div className="min-w-0"><strong>{c.name} <span className="text-muted-foreground font-normal">· {c.provider}</span></strong><small>{c.ref} · {c.lastSync === 'Never' ? 'Not synced yet' : `Updated ${c.lastSync}`}</small>
+          {c.status === 'Error' && <small className="conn-error-text">Couldn't verify access. Check the account's reader role, then test again.</small>}</div>
           <StatusPill status={c.status} />
           <div className="conn-actions flex gap-1.5">
             <Button size="sm" variant="outline" onClick={() => runScan(c)} disabled={busy === c.id} className="gap-1.5"><Play size={13} />Scan</Button>
@@ -269,7 +269,7 @@ export function ConnectionsPanel() {
         </div>)}</div>}
     </section>
 
-    <div className="callout"><ShieldCheck size={17} /><span>Cloud Advisor uses read-only access wherever possible. Credentials and sensitive authentication material are handled by the backend and are never exposed in the frontend.</span></div>
+    <div className="callout"><ShieldCheck size={17} /><span>Cloud Advisor uses read-only access. Your credentials aren't shown in the app.</span></div>
 
     {/* AWS Dedicated STS AssumeRole Wizard */}
     <AwsConnectionWizard
@@ -297,7 +297,7 @@ export function ConnectionsPanel() {
 
     <AlertDialog open={!!remove} onOpenChange={o => !o && setRemove(null)}>
       <AlertDialogContent>
-        <AlertDialogHeader><AlertDialogTitle>Disconnect {remove?.name}?</AlertDialogTitle><AlertDialogDescription>Cloud Advisor will stop collecting cost data from this account. Existing cloud resources are not affected, and you can reconnect at any time.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogHeader><AlertDialogTitle>Disconnect {remove?.name}?</AlertDialogTitle><AlertDialogDescription>Cost data collection will stop. Your cloud resources won't be changed, and you can reconnect later.</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => {
           if (remove) {
             try { await apiDeleteAccount(remove.id); } catch {}

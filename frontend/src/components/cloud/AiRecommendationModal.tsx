@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Sparkles, Check, Copy, ArrowRight, Zap, ShieldCheck, 
+  Sparkles, Check, Copy, Zap, ShieldCheck,
   ShieldAlert, Terminal, RefreshCw, Layers, TrendingDown,
   Info, CheckCircle2, ChevronRight, X, AlertTriangle
 } from 'lucide-react';
@@ -14,6 +14,7 @@ import {
   type AIRecommendationData 
 } from '@/config/api';
 import { money, getCategoryForRecommendation, getServiceForRecommendation, type Recommendation, type Cloud as CloudType } from '@/mockData/cloud';
+import { plainCloudCopy } from './plainCloudCopy';
 
 interface AiRecommendationModalProps {
   open: boolean;
@@ -77,7 +78,7 @@ export function AiRecommendationModal({
         onGenerated(recommendation.id, data);
       }
       if (onNotify) {
-        onNotify(`AI Analysis generated using ${data.llm_provider_used} (${data.llm_model_used})`);
+        onNotify('AI recommendation is ready.');
       }
     } catch (err: any) {
       console.error('Failed to generate AI recommendation:', err);
@@ -92,7 +93,7 @@ export function AiRecommendationModal({
     navigator.clipboard.writeText(command);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
-    if (onNotify) onNotify('CLI command copied to clipboard!');
+    if (onNotify) onNotify('Command copied.');
   };
 
   const handleApprove = async () => {
@@ -107,7 +108,7 @@ export function AiRecommendationModal({
         onApproveSuccess(recommendation.id, updated);
       }
       if (onNotify) {
-        onNotify(`Recommendation for ${recommendation.resource} approved!`);
+        onNotify('AI recommendation approved.');
       }
     } catch (err: any) {
       console.error('Approval failed:', err);
@@ -129,29 +130,37 @@ export function AiRecommendationModal({
     if (r === 'HIGH') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-          <ShieldAlert size={13} className="text-red-400" /> High Risk
+          <ShieldAlert size={13} className="text-red-400" /> High risk
         </span>
       );
     }
     if (r === 'MEDIUM') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-          <AlertTriangle size={13} className="text-amber-400" /> Medium Risk
+          <AlertTriangle size={13} className="text-amber-400" /> Medium risk
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-        <ShieldCheck size={13} className="text-emerald-400" /> Low Risk
+        <ShieldCheck size={13} className="text-emerald-400" /> Low risk
       </span>
     );
   };
 
   const getActionBadge = (action: string) => {
     const a = (action || 'RIGHTSIZE').toUpperCase();
+    const labels: Record<string, string> = {
+      RIGHTSIZE: 'Resize',
+      TERMINATE: 'Remove',
+      STOP: 'Stop',
+      STORAGE_DOWNGRADE: 'Use lower-cost storage',
+      NO_ACTION: 'No change',
+    };
+    const label = labels[a] || a;
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-bold tracking-wide uppercase bg-primary/10 text-primary border border-primary/20">
-        <Zap size={11} /> {a}
+        <Zap size={11} /> {label}
       </span>
     );
   };
@@ -167,7 +176,7 @@ export function AiRecommendationModal({
                 <Sparkles size={16} className="text-primary animate-pulse" />
               </span>
               <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-primary">
-                AI FinOps Optimization Engine
+                AI recommendation
               </span>
             </div>
 
@@ -180,15 +189,15 @@ export function AiRecommendationModal({
                   fetchAi(val);
                 }}
               >
-                <SelectTrigger className="h-8 text-xs font-medium bg-card/80 border-border w-[180px]">
-                  <SelectValue placeholder="Model Provider" />
+                <SelectTrigger className="h-8 text-xs font-medium bg-card/80 border-border w-[180px]" aria-label="Choose AI provider">
+                  <SelectValue placeholder="AI provider" />
                 </SelectTrigger>
                 <SelectContent className="bg-card border-border">
-                  <SelectItem value="auto">Auto (Failover Chain)</SelectItem>
-                  <SelectItem value="openrouter">OpenRouter (Gemini 2.5)</SelectItem>
-                  <SelectItem value="groq">Groq (Qwen 27B LPU)</SelectItem>
-                  <SelectItem value="gemini">Gemini Direct</SelectItem>
-                  <SelectItem value="mock">Deterministic Policy Engine</SelectItem>
+                  <SelectItem value="auto">Auto (recommended)</SelectItem>
+                  <SelectItem value="openrouter">OpenRouter</SelectItem>
+                  <SelectItem value="groq">Groq</SelectItem>
+                  <SelectItem value="gemini">Gemini</SelectItem>
+                  <SelectItem value="mock">Built-in rules</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -198,7 +207,7 @@ export function AiRecommendationModal({
                 className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent/40"
                 onClick={() => fetchAi(selectedProvider)}
                 disabled={loading}
-                title="Re-run AI Analysis"
+                title="Refresh AI recommendation"
               >
                 <RefreshCw size={14} className={loading ? 'animate-spin text-primary' : ''} />
               </Button>
@@ -206,7 +215,7 @@ export function AiRecommendationModal({
           </div>
 
           <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2.5">
-            <span>{recommendation.title}</span>
+            <span>{plainCloudCopy(recommendation.title)}</span>
             <Badge variant="outline" className="text-xs uppercase font-mono px-2 py-0.5 border-border">
               {recommendation.provider}
             </Badge>
@@ -222,13 +231,13 @@ export function AiRecommendationModal({
               type="button"
               onClick={() => {
                 navigator.clipboard.writeText(recommendation.id);
-                if (onNotify) onNotify('Resource ID copied');
+                if (onNotify) onNotify('Resource ID copied.');
               }}
               className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
-              title={recommendation.id}
+              title={`Copy resource ID: ${recommendation.id}`}
             >
               <Copy size={11} />
-              <span>Copy ID</span>
+              <span>Copy resource ID</span>
             </button>
           </DialogDescription>
         </div>
@@ -243,65 +252,52 @@ export function AiRecommendationModal({
                 </div>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-foreground">Analyzing Cloud Usage...</h4>
+                <h4 className="text-sm font-semibold text-foreground">Reviewing usage...</h4>
                 <p className="text-xs text-muted-foreground max-w-sm mt-1">
-                  Reviewing 30-day CPU, RAM, and disk metrics with the AI advisor.
+                  Checking recent resource use.
                 </p>
               </div>
             </div>
           ) : error ? (
             <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive space-y-2">
               <div className="flex items-center gap-2 font-semibold text-sm">
-                <AlertTriangle size={16} /> Error Generating AI Recommendation
+                <AlertTriangle size={16} /> Couldn't load the AI recommendation
               </div>
-              <p className="text-xs opacity-90">{error}</p>
+              <p className="text-xs opacity-90">Try again. If the problem continues, check the service connection.</p>
+              <details className="text-xs opacity-80">
+                <summary className="cursor-pointer">Error details</summary>
+                <p className="mt-1 break-words">{error}</p>
+              </details>
               <Button size="sm" variant="outline" onClick={() => fetchAi(selectedProvider)} className="mt-2 text-xs">
-                Retry Analysis
+                Try again
               </Button>
             </div>
           ) : aiData ? (
             <>
-              {/* Asset Identity Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-secondary/30 border border-border/70 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground font-medium">Category:</span>
-                  <span className="px-2 py-0.5 rounded font-semibold bg-secondary text-foreground border border-border text-[11px]">
-                    {getCategoryForRecommendation(aiData || recommendation)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground font-medium">Cloud Service:</span>
-                  <strong className="text-foreground font-semibold">{getServiceForRecommendation(aiData || recommendation)}</strong>
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <span>Provider:</span>
-                  <strong className="text-foreground font-sans font-medium">{aiData.provider || recommendation.provider}</strong>
-                </div>
-              </div>
-
               {/* Top 3 KPI Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* 1. Proposed Action & Sizing */}
                 <div className="p-4 rounded-xl border border-border bg-card/60 shadow-sm flex flex-col justify-between">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-between">
-                    PROPOSED ACTION
+                    SUGGESTED CHANGE
                     {getActionBadge(aiData.action)}
                   </span>
-                  <div className="mt-3">
-                    <div className="text-base font-bold text-foreground flex items-center gap-2">
-                      <span className="line-through text-muted-foreground text-xs font-mono">
-                        {aiData.current_sku || 'Current'}
+                  <div className="mt-3 space-y-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-16 shrink-0 text-[10px] text-muted-foreground">Current</span>
+                      <span className="truncate text-xs font-mono text-muted-foreground line-through">
+                        {aiData.current_sku || 'Not listed'}
                       </span>
-                      {aiData.target_sku ? (
-                        <>
-                          <ArrowRight size={13} className="text-primary shrink-0" />
-                          <span className="text-primary font-mono font-bold text-sm bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
-                            {aiData.target_sku}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-foreground text-xs font-mono">Decommission</span>
-                      )}
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-16 shrink-0 text-[10px] text-muted-foreground">Suggested</span>
+                      <span className="truncate text-xs font-mono font-semibold text-primary">
+                        {aiData.target_sku || (
+                          aiData.action.toUpperCase() === 'STOP' ? 'Stop resource' :
+                          aiData.action.toUpperCase() === 'NO_ACTION' ? 'No change' :
+                          'Remove resource'
+                        )}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -309,17 +305,16 @@ export function AiRecommendationModal({
                 {/* 2. Projected Financial Impact */}
                 <div className="p-4 rounded-xl border border-border bg-card/60 shadow-sm flex flex-col justify-between">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold">
-                    POTENTIAL SAVINGS
+                    POSSIBLE SAVINGS PER MONTH
                   </span>
                   <div className="mt-2">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-2xl font-bold text-emerald-400">
                         {money(savings)}
                       </span>
-                      <span className="text-xs text-muted-foreground">/mo</span>
                     </div>
                     <span className="text-[11px] font-semibold text-emerald-500/90 flex items-center gap-1 mt-0.5">
-                      <TrendingDown size={12} /> {savingsPct}% of {money(currentCost)}/mo spend
+                      <TrendingDown size={12} /> About {savingsPct}% of current cost
                     </span>
                   </div>
                 </div>
@@ -327,12 +322,12 @@ export function AiRecommendationModal({
                 {/* 3. Operational Risk Level */}
                 <div className="p-4 rounded-xl border border-border bg-card/60 shadow-sm flex flex-col justify-between">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-bold">
-                    OPERATIONAL RISK
+                  RISK TO SERVICES
                   </span>
                   <div className="mt-2 flex items-center justify-between">
                     <div>{getRiskBadge(aiData.risk_level)}</div>
                     <span className="text-[10px] text-muted-foreground font-mono">
-                      {isApproved ? '✅ Approved' : 'Pending Review'}
+                      {isApproved ? 'Approved' : 'Pending review'}
                     </span>
                   </div>
                 </div>
@@ -342,10 +337,10 @@ export function AiRecommendationModal({
               <div className="p-4 rounded-xl border border-border bg-secondary/20 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <Info size={15} className="text-primary" />
-                  <span>Why This Is Recommended (Usage & Safety Margin)</span>
+                  <span>Why this is suggested</span>
                 </div>
                 <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed pl-6">
-                  {aiData.justification}
+                  {plainCloudCopy(aiData.justification)}
                 </p>
               </div>
 
@@ -354,7 +349,7 @@ export function AiRecommendationModal({
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                     <Layers size={14} className="text-primary" />
-                    Recommended Steps
+                    Steps to make this change
                   </h4>
                   <div className="grid gap-2 pl-1">
                     {aiData.remediation_steps.map((step, idx) => (
@@ -365,7 +360,7 @@ export function AiRecommendationModal({
                         <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
-                        <span className="leading-snug">{step}</span>
+                        <span className="leading-snug">{plainCloudCopy(step)}</span>
                       </div>
                     ))}
                   </div>
@@ -378,7 +373,7 @@ export function AiRecommendationModal({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                       <Terminal size={14} className="text-primary" />
-                      CLI Command
+                    Command for cloud admins
                     </span>
                     <Button
                       size="sm"
@@ -394,7 +389,7 @@ export function AiRecommendationModal({
                       ) : (
                         <>
                           <Copy size={13} />
-                          <span>Copy CLI</span>
+                          <span>Copy command</span>
                         </>
                       )}
                     </Button>
@@ -405,26 +400,19 @@ export function AiRecommendationModal({
                 </div>
               )}
 
-              {/* Model & Audit Meta Pill */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-[11px] text-muted-foreground font-mono">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-ping" />
-                  Generated by: <strong className="text-foreground">{aiData.llm_provider_used}</strong> ({aiData.llm_model_used})
-                </span>
-                <span>
-                  Analyzed at: {new Date(aiData.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </div>
             </>
           ) : (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              Click below to initiate live AI analysis on this cloud resource.
+              Get an AI recommendation for this resource.
             </div>
           )}
         </div>
 
         {/* Modal Footer Toolbar */}
         <div className="border-t border-border bg-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[11px] text-muted-foreground">
+            Approval does not change your cloud resources.
+          </p>
           <Button 
             variant="ghost" 
             size="sm" 
@@ -435,18 +423,6 @@ export function AiRecommendationModal({
           </Button>
 
           <div className="flex items-center gap-2">
-            {aiData?.remediation_command && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleCopyCommand(aiData.remediation_command || '')}
-                className="text-xs gap-1.5"
-              >
-                {copied ? <Check size={13} /> : <Copy size={13} />}
-                {copied ? 'Copied' : 'Copy CLI'}
-              </Button>
-            )}
-
             <Button
               variant={isApproved ? 'secondary' : 'default'}
               size="sm"
@@ -461,7 +437,7 @@ export function AiRecommendationModal({
               ) : (
                 <Check size={13} />
               )}
-              {isApproved ? 'Approved & Ready' : 'Approve Recommendation'}
+              {              isApproved ? 'AI recommendation approved' : 'Approve recommendation'}
             </Button>
           </div>
         </div>

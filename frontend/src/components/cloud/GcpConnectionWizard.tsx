@@ -4,7 +4,6 @@ import {
   Copy,
   Check,
   Cloud,
-  ShieldCheck,
   AlertCircle,
   ArrowRight,
   ArrowLeft,
@@ -206,7 +205,7 @@ export function GcpConnectionWizard({
     } catch (err: any) {
       setVerifyError(
         err?.message ||
-        'Failed to connect to GCP. Please verify your Service Account credentials, IAM permissions, and project ID.'
+        'Could not connect. Check the service account, its Viewer access, and project ID.'
       );
     } finally {
       setVerifying(false);
@@ -237,16 +236,14 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
               <span className="connection-icon gcp h-7 w-7 text-emerald-400">
                 <Cloud size={17} />
               </span>
-              <DialogTitle className="text-base font-bold">
-                Connect Google Cloud Platform Project
-              </DialogTitle>
+              <DialogTitle className="text-base font-bold">Connect Google Cloud project</DialogTitle>
             </div>
             <span className="azure-badge-pill text-[10px]">
-              <Lock size={11} /> Read-Only IAM
+              <Lock size={11} /> Read-only access
             </span>
           </div>
           <DialogDescription className="text-xs text-muted-foreground pt-1">
-            Authenticate securely using a GCP Service Account with the Viewer role.
+            Uses a service account with the Viewer role.
           </DialogDescription>
         </DialogHeader>
 
@@ -256,14 +253,14 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
             <div className="aws-step-circle">
               {step > 1 ? <Check size={14} /> : '1'}
             </div>
-            <span className="aws-step-label">Service Account</span>
+            <span className="aws-step-label">Setup</span>
           </div>
 
           <div className={`aws-step-node ${step === 2 ? 'aws-step-active' : step > 2 ? 'aws-step-completed' : ''}`}>
             <div className="aws-step-circle">
               {step > 2 ? <Check size={14} /> : '2'}
             </div>
-            <span className="aws-step-label">Credentials & Verify</span>
+            <span className="aws-step-label">Credentials</span>
           </div>
 
           <div className={`aws-step-node ${step === 3 ? 'aws-step-active' : ''}`}>
@@ -279,26 +276,12 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
         {/* ============================================================== */}
         {step === 1 && (
           <div className="aws-wizard-content custom-scrollbar gap-3.5 pr-1 pb-2">
-            <div className="aws-info-card border-emerald-500/20 bg-emerald-500/5">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck size={18} className="text-emerald-400 shrink-0 mt-0.5" />
-                <div className="text-xs space-y-1">
-                  <strong className="text-foreground block text-xs">
-                    Read-Only Google Cloud Architecture
-                  </strong>
-                  <p className="text-muted-foreground leading-relaxed">
-                    Cloud Advisor uses read-only Google Cloud APIs (Compute Engine, Cloud Storage, GKE, Cloud SQL, and Cloud Monitoring) to scan inventory and calculate cost savings. We require only the <span className="text-emerald-400 font-semibold">Viewer</span> role.
-                  </p>
-                </div>
-              </div>
-            </div>
-
             {/* Quick CLI vs Google Cloud Console switcher */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Terminal size={14} className="text-muted-foreground" />
-                  Service Account Setup Options
+                  Setup method
                 </span>
                 <div className="flex items-center gap-1 bg-muted/40 p-0.5 rounded-md border border-border">
                   <button
@@ -310,7 +293,7 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Google Cloud CLI
+                    Command line
                   </button>
                   <button
                     type="button"
@@ -425,7 +408,7 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
               <div className="flex items-center justify-between">
                 <Label className="text-xs flex items-center gap-1.5">
                   <FileCode size={13} className="text-muted-foreground" />
-                  Service Account JSON Key
+                  Service account key (JSON)
                 </Label>
                 <div className="flex items-center gap-1 bg-muted/30 p-0.5 rounded border border-border">
                   <button
@@ -486,7 +469,7 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
                 <p className="text-[11px] text-destructive">{formErrors.credentials}</p>
               )}
               <small className="text-muted-foreground text-[10px] block">
-                Sensitive private key material is stored securely on the backend and never exposed in API responses.
+                Your private key is stored securely and never shown again.
               </small>
             </div>
 
@@ -495,7 +478,7 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
               <div className="space-y-1">
                 <Label htmlFor="gcp-billing" className="text-xs flex items-center gap-1">
                   <Database size={12} className="text-muted-foreground" />
-                  BigQuery Billing Export (Optional)
+                  Billing export table (optional)
                 </Label>
                 <Input
                   id="gcp-billing"
@@ -541,7 +524,7 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
               <CheckCircle2 size={22} className="text-emerald-500 shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs">
                 <strong className="text-foreground text-sm block">
-                  GCP Project Connected &amp; Verified!
+                  Google Cloud project connected
                 </strong>
                 <p className="text-muted-foreground leading-relaxed">
                   Successfully verified read-only access to Project ID{' '}
@@ -563,7 +546,7 @@ gcloud iam service-accounts keys create gcp-service-account.json \\
               </div>
 
               <div className="bg-muted/40 border border-border rounded-lg p-2.5 text-center">
-                <span className="text-muted-foreground text-[11px] block">Findings Generated</span>
+                <span className="text-muted-foreground text-[11px] block">Recommendations found</span>
                 <strong className="text-base font-bold text-amber-400">
                   {verifyResult.scan?.findings_created ?? 'Evaluated'}
                 </strong>

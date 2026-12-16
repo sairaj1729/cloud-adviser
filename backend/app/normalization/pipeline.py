@@ -1,6 +1,6 @@
 import math
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from pymongo import UpdateOne
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -28,7 +28,44 @@ def extract_raw_inventory(provider: str, payload: Dict[str, Any]) -> List[Dict[s
     resp = inv.get("response", {})
     items: List[Dict[str, Any]] = []
 
-    if prov == "aws":
+    if isinstance(inv.get("items"), list):
+        for resource in inv["items"]:
+            res_id = resource.get("resource_id")
+            if not res_id:
+                continue
+            native = resource.get("native_api_resource") or {}
+            config = dict(resource.get("configuration") or {})
+            if "vcpu" in config:
+                config.setdefault("vcpus", config["vcpu"])
+            if resource.get("sku"):
+                config.setdefault("sku", resource["sku"])
+            resource_type = resource.get("resource_type", "compute_instance")
+            if str(resource_type).lower() == "storage":
+                resource_type = "storage_volume"
+                if "state" not in config:
+                    native_props = native.get("properties") or {}
+                    aws_state = native.get("State")
+                    if isinstance(aws_state, dict):
+                        aws_state = aws_state.get("Name")
+                    native_state = (
+                        aws_state
+                        or native_props.get("diskState")
+                        or native.get("status")
+                    )
+                    config["state"] = (
+                        "in-use" if config.get("attached") else "available"
+                    ) if config.get("attached") is not None else native_state
+            items.append({
+                "resource_id": res_id,
+                "name": resource.get("resource_name", res_id),
+                "resource_type": resource_type,
+                "region": resource.get("region", ""),
+                "tags": resource.get("tags", {}) or {},
+                "configuration": config,
+                "raw_payload": resource,
+            })
+
+    elif prov == "aws":
         for resv in resp.get("Reservations", []):
             for inst in resv.get("Instances", []):
                 res_id = inst.get("InstanceId")
@@ -137,7 +174,20 @@ def extract_raw_daily_costs(provider: str, payload: Dict[str, Any]) -> List[Dict
     dc = payload.get("daily_cost", {})
     rows: List[Dict[str, Any]] = []
 
-    if prov == "aws":
+    if isinstance(dc.get("records"), list):
+        for record in dc["records"]:
+            res_id = record.get("resource_id")
+            date_str = str(record.get("date", ""))[:10]
+            if not res_id or not date_str:
+                continue
+            rows.append({
+                "resource_id": res_id,
+                "date": date_str,
+                "cost": float(record.get("cost", 0.0) or 0.0),
+                "currency": str(record.get("currency", "USD")).upper(),
+                "raw_payload": record,
+            })
+    elif prov == "aws":
         for period in dc.get("response", {}).get("ResultsByTime", []):
             date_str = str(period.get("TimePeriod", {}).get("Start", ""))[:10]
             if not date_str:
@@ -193,49 +243,68 @@ def extract_raw_daily_metrics(provider: str, payload: Dict[str, Any]) -> List[Di
     dm = payload.get("daily_metrics", {}).get("data", [])
     rows: List[Dict[str, Any]] = []
 
-    for m in dm:
-        if prov == "aws":
-            res_id = m.get("ResourceId")
-            date_str = str(m.get("Timestamp", ""))[:10]
-            cpu = float(m.get("CPUUtilizationPercent", 0.0) or 0.0)
-            mem = float(m.get("MemoryUtilizationPercent", 0.0) or 0.0)
-            net_in = float(m.get("NetworkInMB", 0.0) or 0.0)
-            net_out = float(m.get("NetworkOutMB", 0.0) or 0.0)
-            disk_r = float(m.get("DiskReadOps", 0.0) or 0.0)
-            disk_w = float(m.get("DiskWriteOps", 0.0) or 0.0)
-        elif prov == "azure":
-            res_id = m.get("resourceId")
-            date_str = str(m.get("timestamp", ""))[:10]
-            cpu = float(m.get("cpu_percent", 0.0) or 0.0)
-            mem = float(m.get("memory_percent", 0.0) or 0.0)
-            net_in = float(m.get("network_in_mb", 0.0) or 0.0)
-            net_out = float(m.get("network_out_mb", 0.0) or 0.0)
-            disk_r = float(m.get("disk_read_ops", 0.0) or 0.0)
-            disk_w = float(m.get("disk_write_ops", 0.0) or 0.0)
-        else:  # gcp
-            res_id = m.get("resource_id")
-            date_str = str(m.get("timestamp", ""))[:10]
-            cpu = float(m.get("cpu_percent", 0.0) or 0.0)
-            mem = float(m.get("memory_percent", 0.0) or 0.0)
-            net_in = float(m.get("network_in_mb", 0.0) or 0.0)
-            net_out = float(m.get("network_out_mb", 0.0) or 0.0)
-            disk_r = float(m.get("disk_read_ops", 0.0) or 0.0)
-            disk_w = float(m.get("disk_write_ops", 0.0) or 0.0)
+    canonical_metrics = payload.get("daily_metrics", {}).get("records")
+    if isinstance(canonical_metrics, list):
+        for metric in canonical_metrics:
+            res_id = metric.get("resource_id")
+            date_str = str(metric.get("timestamp", ""))[:10]
+            if not res_id or not date_str:
+                continue
+            rows.append({
+                "resource_id": res_id,
+                "date": date_str,
+                "cpu_percent": float(metric.get("cpu_percent", 0.0) or 0.0),
+                "memory_percent": float(metric.get("memory_percent", 0.0) or 0.0),
+                "network_in_mb": float(metric.get("network_in_mb", 0.0) or 0.0),
+                "network_out_mb": float(metric.get("network_out_mb", 0.0) or 0.0),
+                "disk_read_ops": float(metric.get("disk_read_ops", 0.0) or 0.0),
+                "disk_write_ops": float(metric.get("disk_write_ops", 0.0) or 0.0),
+                "raw_payload": metric,
+            })
+    else:
+        for m in dm:
+            if prov == "aws":
+                res_id = m.get("ResourceId")
+                date_str = str(m.get("Timestamp", ""))[:10]
+                cpu = float(m.get("CPUUtilizationPercent", 0.0) or 0.0)
+                mem = float(m.get("MemoryUtilizationPercent", 0.0) or 0.0)
+                net_in = float(m.get("NetworkInMB", 0.0) or 0.0)
+                net_out = float(m.get("NetworkOutMB", 0.0) or 0.0)
+                disk_r = float(m.get("DiskReadOps", 0.0) or 0.0)
+                disk_w = float(m.get("DiskWriteOps", 0.0) or 0.0)
+            elif prov == "azure":
+                res_id = m.get("resourceId")
+                date_str = str(m.get("timestamp", ""))[:10]
+                cpu = float(m.get("cpu_percent", 0.0) or 0.0)
+                mem = float(m.get("memory_percent", 0.0) or 0.0)
+                net_in = float(m.get("network_in_mb", 0.0) or 0.0)
+                net_out = float(m.get("network_out_mb", 0.0) or 0.0)
+                disk_r = float(m.get("disk_read_ops", 0.0) or 0.0)
+                disk_w = float(m.get("disk_write_ops", 0.0) or 0.0)
+            else:  # gcp
+                res_id = m.get("resource_id")
+                date_str = str(m.get("timestamp", ""))[:10]
+                cpu = float(m.get("cpu_percent", 0.0) or 0.0)
+                mem = float(m.get("memory_percent", 0.0) or 0.0)
+                net_in = float(m.get("network_in_mb", 0.0) or 0.0)
+                net_out = float(m.get("network_out_mb", 0.0) or 0.0)
+                disk_r = float(m.get("disk_read_ops", 0.0) or 0.0)
+                disk_w = float(m.get("disk_write_ops", 0.0) or 0.0)
 
-        if not res_id or not date_str:
-            continue
+            if not res_id or not date_str:
+                continue
 
-        rows.append({
-            "resource_id": res_id,
-            "date": date_str,
-            "cpu_percent": cpu,
-            "memory_percent": mem,
-            "network_in_mb": net_in,
-            "network_out_mb": net_out,
-            "disk_read_ops": disk_r,
-            "disk_write_ops": disk_w,
-            "raw_payload": m,
-        })
+            rows.append({
+                "resource_id": res_id,
+                "date": date_str,
+                "cpu_percent": cpu,
+                "memory_percent": mem,
+                "network_in_mb": net_in,
+                "network_out_mb": net_out,
+                "disk_read_ops": disk_r,
+                "disk_write_ops": disk_w,
+                "raw_payload": m,
+            })
 
     return rows
 
@@ -246,6 +315,7 @@ async def ingest_and_normalize_snapshot(
     user_id: str,
     cloud_account_id: str,
     account_id: str,
+    dataset_id: Optional[str] = None,
 ) -> Dict[str, int]:
     """
     Two-stage Bronze -> Silver pipeline:
@@ -255,6 +325,22 @@ async def ingest_and_normalize_snapshot(
     """
     provider = str(payload.get("provider", "")).lower()
     now = datetime.now(timezone.utc)
+
+    if dataset_id and payload.get("dashboard_summary"):
+        await db.synthetic_dataset_metadata.update_one(
+            {"dataset_id": dataset_id, "provider": provider},
+            {
+                "$set": {
+                    "dataset_id": dataset_id,
+                    "provider": provider,
+                    "business_context": payload.get("business_context", {}),
+                    "period": payload.get("period", {}),
+                    "dashboard_summary": payload["dashboard_summary"],
+                    "updated_at": now,
+                }
+            },
+            upsert=True,
+        )
 
     inv_items = extract_raw_inventory(provider, payload)
     cost_rows = extract_raw_daily_costs(provider, payload)
@@ -347,6 +433,7 @@ async def ingest_and_normalize_snapshot(
             "cloud_account_id": cloud_account_id,
             "provider": provider,
             "account_id": account_id,
+            **({"dataset_id": dataset_id} if dataset_id else {}),
             "resource_id": c["resource_id"],
             "resource_name": inv_name_map.get(c["resource_id"], c["resource_id"]),
             "date": c["date"],
@@ -370,6 +457,7 @@ async def ingest_and_normalize_snapshot(
             "cloud_account_id": cloud_account_id,
             "provider": provider,
             "account_id": account_id,
+            **({"dataset_id": dataset_id} if dataset_id else {}),
             "resource_id": m["resource_id"],
             "resource_name": inv_name_map.get(m["resource_id"], m["resource_id"]),
             "date": m["date"],
@@ -407,12 +495,37 @@ async def ingest_and_normalize_snapshot(
         await db.daily_telemetry.bulk_write(tel_ops, ordered=False)
 
     # 3. Silver Summary: roll up 14-day metrics & 30-day cost from daily_telemetry into db.resources
+    telemetry_query = {
+        "user_id": user_id,
+        "provider": provider,
+        "resource_id": {"$in": [item["resource_id"] for item in inv_items]},
+    }
+    if dataset_id:
+        telemetry_query["dataset_id"] = dataset_id
+
+    telemetry_cursor = db.daily_telemetry.find(
+        telemetry_query,
+        {
+            "resource_id": 1,
+            "date": 1,
+            "cost": 1,
+            "currency": 1,
+            "cpu_percent": 1,
+            "memory_percent": 1,
+            "network_in_mb": 1,
+            "network_out_mb": 1,
+            "disk_read_ops": 1,
+            "disk_write_ops": 1,
+        },
+    ).sort([("resource_id", 1), ("date", 1)])
+    telemetry_by_resource: Dict[str, List[Dict[str, Any]]] = {}
+    for doc in await telemetry_cursor.to_list(length=None):
+        telemetry_by_resource.setdefault(doc["resource_id"], []).append(doc)
+
     res_ops = []
     for item in inv_items:
         res_id = item["resource_id"]
-        daily_docs = await db.daily_telemetry.find(
-            {"user_id": user_id, "provider": provider, "resource_id": res_id}
-        ).sort("date", 1).to_list(length=None)
+        daily_docs = telemetry_by_resource.get(res_id, [])
 
         metrics_window = daily_docs[-14:] if daily_docs else []
         cost_window = daily_docs[-30:] if daily_docs else []
@@ -452,6 +565,8 @@ async def ingest_and_normalize_snapshot(
             cost=norm_cost,
         )
         normalized_doc["last_synced_at"] = now
+        if dataset_id:
+            normalized_doc["dataset_id"] = dataset_id
 
         res_ops.append(
             UpdateOne(

@@ -1,6 +1,6 @@
 import logging
 from collections import defaultdict
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.rule_engine.engine import RuleEngine
 from app.services.dataset_service import DatasetService, DATASET_REGISTRY
@@ -12,6 +12,7 @@ NAME_MAP = {
     "database": {"AWS": "Amazon RDS", "AZURE": "Azure SQL Database", "GCP": "Cloud SQL"},
     "object_storage": {"AWS": "Amazon S3", "AZURE": "Blob Storage", "GCP": "Cloud Storage"},
     "block_storage": {"AWS": "Amazon EBS", "AZURE": "Managed Disks", "GCP": "Persistent Disk"},
+    "storage_volume": {"AWS": "Amazon EBS", "AZURE": "Managed Disks", "GCP": "Persistent Disk"},
     "load_balancer": {"AWS": "Elastic Load Balancer", "AZURE": "Azure Load Balancer", "GCP": "Cloud Load Balancing"},
     "kubernetes_cluster": {"AWS": "Amazon EKS", "AZURE": "Azure Kubernetes (AKS)", "GCP": "Google Kubernetes Engine (GKE)"},
     "cdn_distribution": {"AWS": "Amazon CloudFront", "AZURE": "Azure Front Door", "GCP": "Cloud CDN"},
@@ -67,6 +68,7 @@ CATEGORY_MAP = {
     "data_warehouse": "Analytics",
     "etl_job": "Analytics",
     "block_storage": "Storage",
+    "storage_volume": "Storage",
     "object_storage": "Storage",
     "network_egress": "Networking",
     "load_balancer": "Networking",
@@ -194,9 +196,23 @@ def format_user_friendly_explanation(raw_text: str) -> str:
         if text.startswith(prefix):
             text = text[len(prefix):].strip()
             break
+    friendly_explanations = {
+        "running rds database instance with low average cpu utilization below 35%.": "This RDS database averages below 35% CPU use.",
+        "rds database generating active recurring monthly spend.": "This RDS database has an ongoing monthly cost.",
+        "review database cpu, connections, and workload requirements before resizing.": "Check CPU use, database connections, and workload needs before changing the database size.",
+    }
+    text = friendly_explanations.get(text.casefold(), text)
     if text:
         text = text[0].upper() + text[1:]
     return text or "Usage and cost telemetry indicate an optimization opportunity."
+
+def format_user_friendly_rule_name(raw_name: str) -> str:
+    friendly_names = {
+        "underutilized rds database": "Low CPU use on RDS",
+        "high-cost rds database": "Ongoing RDS cost",
+    }
+    name = str(raw_name or "").strip()
+    return friendly_names.get(name.casefold(), name)
 
 class AnalyticsService:
 
@@ -325,7 +341,7 @@ class AnalyticsService:
             cost_m = float(f.get("cost", {}).get("monthly", 0.0) or f.get("evidence", {}).get("monthly_cost", 0.0))
             ev = f.get("evidence", {})
             explanation = format_user_friendly_explanation(ev.get("explanation", ""))
-            rule_name = ev.get("rule_name") or rule_id
+            rule_name = format_user_friendly_rule_name(ev.get("rule_name") or rule_id)
             severity = f.get("severity", "medium").capitalize()
             priority = "High" if severity == "High" else "Medium"
             status = f.get("status", "open")
@@ -678,7 +694,7 @@ class AnalyticsService:
                 "name": spec.get("name"),
                 "domain": spec.get("domain"),
                 "tagline": f"{len(items):,} Multi-Cloud Resources · {len(findings)} Live DB Findings",
-                "synthetic": False,
+                "synthetic": True,
                 "item_count": len(items)
             },
             "providerMeta": provider_meta,

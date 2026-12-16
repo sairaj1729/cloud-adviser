@@ -124,6 +124,11 @@ async def create_db_indexes():
         )
         await db.daily_telemetry.create_index([("user_id", 1), ("date", 1)])
         await db.daily_telemetry.create_index([("user_id", 1), ("provider", 1), ("date", 1)])
+
+        await db.synthetic_dataset_metadata.create_index(
+            [("dataset_id", 1), ("provider", 1)],
+            unique=True
+        )
     except Exception as e:
         logger.warning(f"Index creation skipped/failed: {e}")
 

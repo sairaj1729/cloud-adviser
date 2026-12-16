@@ -4,7 +4,6 @@ import {
   Copy,
   Check,
   Cloud,
-  ShieldCheck,
   AlertCircle,
   ArrowRight,
   ArrowLeft,
@@ -190,16 +189,14 @@ export function AzureConnectionWizard({
               <span className="connection-icon azure h-7 w-7 text-azure">
                 <Cloud size={17} />
               </span>
-              <DialogTitle className="text-base font-bold">
-                Connect Microsoft Azure Subscription
-              </DialogTitle>
+              <DialogTitle className="text-base font-bold">Connect Azure subscription</DialogTitle>
             </div>
             <span className="azure-badge-pill text-[10px]">
-              <Lock size={11} /> Read-Only RBAC
+              <Lock size={11} /> Read-only access
             </span>
           </div>
           <DialogDescription className="text-xs text-muted-foreground pt-1">
-            Authenticate securely using a Microsoft Entra Service Principal with the Reader role.
+            Uses an app registration with the Reader role.
           </DialogDescription>
         </DialogHeader>
 
@@ -209,14 +206,14 @@ export function AzureConnectionWizard({
             <div className="aws-step-circle">
               {step > 1 ? <Check size={14} /> : '1'}
             </div>
-            <span className="aws-step-label">Service Principal</span>
+            <span className="aws-step-label">Setup</span>
           </div>
 
           <div className={`aws-step-node ${step === 2 ? 'aws-step-active azure-step-active' : step > 2 ? 'aws-step-completed' : ''}`}>
             <div className="aws-step-circle">
               {step > 2 ? <Check size={14} /> : '2'}
             </div>
-            <span className="aws-step-label">Credentials & Verify</span>
+            <span className="aws-step-label">Credentials</span>
           </div>
 
           <div className={`aws-step-node ${step === 3 ? 'aws-step-active azure-step-active' : ''}`}>
@@ -232,31 +229,17 @@ export function AzureConnectionWizard({
         {/* ============================================================== */}
         {step === 1 && (
           <div className="aws-wizard-content custom-scrollbar gap-3.5 pr-1 pb-2">
-            <div className="aws-info-card border-azure/20 bg-azure/5">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck size={18} className="text-azure shrink-0 mt-0.5" />
-                <div className="text-xs space-y-1">
-                  <strong className="text-foreground block text-xs">
-                    Read-Only Azure Architecture
-                  </strong>
-                  <p className="text-muted-foreground leading-relaxed">
-                    Cloud Advisor uses standard Azure Resource Manager APIs to inspect resource sizes and analyze cost metrics. We only need the standard <span className="text-azure font-semibold">Reader</span> role assigned to your subscription.
-                  </p>
-                </div>
-              </div>
-            </div>
-
             {/* Quick CLI vs Azure Portal switcher */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground">Choose Setup Method:</span>
+                <span className="text-xs font-semibold text-foreground">Setup method</span>
                 <div className="flex gap-1.5 p-0.5 rounded-md bg-secondary border border-border">
                   <button
                     type="button"
                     onClick={() => setSetupMode('cli')}
                     className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors flex items-center gap-1.5 ${setupMode === 'cli' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                   >
-                    <Terminal size={12} /> Azure CLI (Fastest)
+                    <Terminal size={12} /> Command line
                   </button>
                   <button
                     type="button"
@@ -271,7 +254,7 @@ export function AzureConnectionWizard({
               {setupMode === 'cli' ? (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Open Azure Cloud Shell or your local terminal, and run this single command to create the Service Principal with Reader permissions:
+                    Run this command in Azure Cloud Shell or your terminal to create an app registration with Reader access:
                   </p>
                   <div className="azure-copy-box">
                     <span className="text-[11px] text-foreground font-mono">{azCliCommand}</span>
@@ -286,7 +269,7 @@ export function AzureConnectionWizard({
                     </Button>
                   </div>
                   <div className="text-[11px] text-muted-foreground bg-secondary/60 p-2.5 rounded-md border border-border space-y-1">
-                    <span className="font-semibold text-foreground block">Command Output Maps Directly to Step 2:</span>
+                    <span className="font-semibold text-foreground block">Use these values in the next step:</span>
                     <ul className="list-disc pl-4 space-y-0.5">
                       <li><code>"tenant"</code> → Directory (Tenant) ID</li>
                       <li><code>"appId"</code> → Application (Client) ID</li>
@@ -318,7 +301,7 @@ export function AzureConnectionWizard({
             <div className="pt-2 flex justify-end gap-2 border-t border-border mt-auto shrink-0">
               <Button variant="outline" onClick={onClose} size="sm">Cancel</Button>
               <Button onClick={() => setStep(2)} size="sm" className="gap-1.5 bg-azure text-white hover:bg-azure/90">
-                Next: Enter Credentials <ArrowRight size={13} />
+                Next <ArrowRight size={13} />
               </Button>
             </div>
           </div>
@@ -379,7 +362,7 @@ export function AzureConnectionWizard({
               {formErrors.subscriptionId ? (
                 <p className="text-[10px] text-destructive">{formErrors.subscriptionId}</p>
               ) : (
-                <p className="text-[10px] text-muted-foreground">Target subscription to discover resources & evaluate cost rules.</p>
+                <p className="text-[10px] text-muted-foreground">Choose the subscription to scan.</p>
               )}
             </div>
 
@@ -438,7 +421,7 @@ export function AzureConnectionWizard({
 
             <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
               <Lock size={12} className="text-azure shrink-0" />
-              <span>Credentials are encrypted and processed securely using TLS 1.3 enterprise encryption.</span>
+              <span>Credentials are encrypted in transit and stored securely.</span>
             </div>
 
             {/* Footer action */}
@@ -454,7 +437,7 @@ export function AzureConnectionWizard({
               >
                 {verifying ? (
                   <>
-                    <RefreshCw size={13} className="animate-spin" /> Verifying Entra ID...
+                    <RefreshCw size={13} className="animate-spin" /> Verifying...
                   </>
                 ) : (
                   <>
@@ -476,7 +459,7 @@ export function AzureConnectionWizard({
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-foreground">Azure Subscription Connected!</h3>
+              <h3 className="text-base font-bold text-foreground">              Azure subscription connected</h3>
               <p className="text-xs text-muted-foreground">
                 Successfully authenticated with Microsoft Entra ID and verified Subscription Reader permissions.
               </p>
@@ -491,7 +474,7 @@ export function AzureConnectionWizard({
                 </strong>
               </div>
               <div>
-                <small className="text-[10px] text-muted-foreground font-semibold block">FINDINGS GENERATED</small>
+                <small className="text-[10px] text-muted-foreground font-semibold block">RECOMMENDATIONS FOUND</small>
                 <strong className="text-lg font-bold text-foreground">
                   {verifyResult?.scan?.findings_created ?? 0}
                 </strong>

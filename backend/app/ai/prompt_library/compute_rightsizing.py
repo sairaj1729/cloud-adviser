@@ -33,7 +33,7 @@ Analyze the following compute resource (Virtual Machine / EC2 / Compute Engine) 
   "target_sku": "<target instance type>",
   "estimated_monthly_savings": <float>,
   "risk_level": "LOW" | "MEDIUM" | "HIGH",
-  "justification": "<2-3 sentence technical justification referencing CPU and RAM metrics>",
+  "justification": "<1-2 short plain-English sentences using relevant CPU and memory figures>",
   "remediation_steps": [
     "<step 1>",
     "<step 2>",

@@ -32,7 +32,7 @@ Analyze the following managed database instance (RDS / Azure SQL / Cloud SQL) an
   "target_sku": "<target db instance class, e.g. db.r6g.xlarge or db.m5.large>",
   "estimated_monthly_savings": <float>,
   "risk_level": "LOW" | "MEDIUM" | "HIGH",
-  "justification": "<technical reason balancing CPU, memory cache, and connection pools>",
+  "justification": "<1-2 short plain-English sentences explaining the CPU and memory figures>",
   "remediation_steps": [
     "<step 1: schedule maintenance window for brief failover>",
     "<step 2: modify db instance class>",

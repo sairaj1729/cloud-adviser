@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Cloud, Copy, Download, ExternalLink, Eye, Filter, Gauge, Info, Lightbulb, RefreshCw, Search, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, TrendingDown, Wallet, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, Cloud, Copy, Download, ExternalLink, Eye, Filter, Gauge, Info, Lightbulb, RefreshCw, Search, Server, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, TrendingDown, Wallet, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -15,8 +15,18 @@ import { ApprovalDrawer, StatusPill } from './Approvals';
 import { initialAudit, type ApprovalStatus, type AuditEvent } from '@/mockData/approvals';
 import { apiUpdateFindingStatus, apiBatchGenerateAIRecommendations, apiListAIRecommendations, apiUpdateAIRecommendationStatus, type AIRecommendationData } from '@/config/api';
 import { AiRecommendationModal } from './AiRecommendationModal';
+import { plainCloudCopy } from './plainCloudCopy';
 
 function Empty({text='No results match your filters.'}: {text?:string}) {return <div className="empty-state"><Search size={25}/><strong>Nothing to show</strong><span>{text}</span></div>}
+function plainEvidence(text: string) {
+  return plainCloudCopy(text
+    .replace(/Peak CPU \(p95\)/g, 'Peak CPU use')
+    .replace(/RAM Peak \(p95\)/g, 'Peak memory use')
+    .replace(/Avg CPU/g, 'Average CPU use')
+    .replace(/RAM Avg/g, 'Average memory use')
+    .replace(/Lookback window/g, 'Activity period')
+    .replace(/benchmark/g, 'limit'));
+}
 function TableControls({query,setQuery,placeholder='Search resources...',filter,setFilter,filters}: {query:string;setQuery:(s:string)=>void;placeholder?:string;filter:string;setFilter:(s:string)=>void;filters:string[]}) {return <div className="table-controls"><div className="search-field"><Search size={15}/><Input value={query} onChange={e=>setQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder}/></div><Select value={filter} onValueChange={setFilter}><SelectTrigger className="filter-select"><Filter size={14}/><SelectValue/></SelectTrigger><SelectContent>{filters.map(f=><SelectItem value={f} key={f}>{f==='All'?'All providers':f}</SelectItem>)}</SelectContent></Select></div>}
 function Pager({page,setPage,total,pageSize=5}: {page:number;setPage:(n:number)=>void;total:number;pageSize?:number}) { const pages=Math.max(1,Math.ceil(total/pageSize));return <div className="pager"><span>Showing {total===0?0:(page-1)*pageSize+1}–{Math.min(page*pageSize,total)} of {total}</span><div className="flex gap-1"><Button variant="outline" size="icon" aria-label="Previous page" disabled={page<=1} onClick={()=>setPage(page-1)}><ChevronLeft size={15}/></Button><Button variant="outline" size="icon" aria-label="Next page" disabled={page>=pages} onClick={()=>setPage(page+1)}><ChevronRight size={15}/></Button></div></div> }
 function TrendChange({change}: {change:number}) {return <span className={cn('change-pill',change<0?'change-good':'change-bad')}>{change<0?<ArrowDownRight size={13}/>:<ArrowUpRight size={13}/>} {Math.abs(change)}%</span>}
@@ -27,7 +37,7 @@ export function CostViewSkeleton({ dashboard, cloud }: { dashboard?: boolean; cl
       <div className="callout border-primary/20 bg-primary/5 py-2 px-3.5 flex items-center justify-between">
         <div className="flex items-center gap-2.5 text-xs text-foreground">
           <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
-          <span><strong>Fetching {cloud} cloud analytics...</strong> Calculating spend metrics, resource utilization, and optimization opportunities.</span>
+          <span><strong>Loading {cloud} costs...</strong></span>
         </div>
         <span className="loading-pulse-badge hidden sm:inline-flex">Live Data</span>
       </div>
@@ -227,7 +237,7 @@ export function UtilizationViewSkeleton({ cloud }: { cloud: CloudType }) {
       <div className="callout border-primary/20 bg-primary/5 py-2.5 px-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5 text-xs text-foreground">
           <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
-          <span><strong>Evaluating resource rightsizing opportunities for {cloud}...</strong> Inspecting CPU & memory thresholds across instances.</span>
+          <span><strong>Loading {cloud} resource use...</strong></span>
         </div>
         <span className="loading-pulse-badge hidden sm:inline-flex">Analyzing Usage</span>
       </div>
@@ -244,7 +254,7 @@ export function UtilizationViewSkeleton({ cloud }: { cloud: CloudType }) {
           <div className="h-[210px] w-full flex items-center justify-center">
             <div className="flex flex-col items-center gap-3 text-muted-foreground">
               <RefreshCw size={24} className="animate-spin text-primary" />
-              <span className="text-xs">Computing 14-day utilization curves...</span>
+              <span className="text-xs">Loading recent usage...</span>
             </div>
           </div>
         </div>
@@ -378,7 +388,7 @@ export function RecommendationsViewSkeleton({ cloud }: { cloud: CloudType }) {
 export function DashboardView() {
   const dataset = useDataset();
   const { providerMeta, recommendations, executiveSummary } = dataset;
-  const { setCloud, isFetching, isLiveBackend, sync, syncing, lastSynced } = useCloudApp();
+  const { setCloud, isFetching, isLiveBackend, sync, syncing } = useCloudApp();
   const navigate = useNavigate();
   const [trendRange, setTrendRange] = useState<'3M' | '6M' | '12M' | 'Custom'>('6M');
   const [fromDate, setFromDate] = useState('2026-01-01');
@@ -391,9 +401,9 @@ export function DashboardView() {
       <div className="view-stack">
         <div className="surface p-10 rounded-xl border border-border flex flex-col items-center justify-center text-center gap-3">
           <AlertTriangle size={28} className="text-amber-400" />
-          <h2 className="text-base font-semibold text-foreground">Live Backend Data Unavailable</h2>
+          <h2 className="text-base font-semibold text-foreground">Couldn't load dashboard data</h2>
           <p className="text-xs text-muted-foreground max-w-md">
-            Could not load live multi-cloud metrics from the backend. Ensure FastAPI and MongoDB are running, then retry.
+            Check that the API and database are running, then try again.
           </p>
           <Button size="sm" onClick={sync} disabled={syncing} className="gap-2 mt-1">
             <RefreshCw size={14} className={cn(syncing && 'animate-spin')} />
@@ -409,9 +419,6 @@ export function DashboardView() {
   const savingOppPct = executiveSummary.wasteRatePct;
   const anomalyCount = executiveSummary.anomalyCount ?? 0;
   const anomalies = executiveSummary.anomalies ?? [];
-  const formattedSync = executiveSummary.lastSyncedAt
-    ? new Date(executiveSummary.lastSyncedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : lastSynced;
   const top5 = recommendations.slice(0, 5);
   const categories = executiveSummary.categoryBreakdown || [];
   const providersList: Array<{ key: CloudType; label: string; dotClass: string }> = [
@@ -427,58 +434,46 @@ export function DashboardView() {
 
   return (
     <div className="view-stack">
-      {/* Sync Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 inline-block" />
-          <span>Last synced: <strong className="text-foreground font-medium">{formattedSync}</strong></span>
-        </span>
-        <Button variant="ghost" size="sm" onClick={sync} disabled={syncing} className="h-7 text-xs gap-1.5">
-          <RefreshCw size={12} className={cn(syncing && 'animate-spin')} />
-          <span>{syncing ? 'Syncing...' : 'Sync now'}</span>
-        </Button>
-      </div>
-
-      {/* 1. Top 4 Executive KPI Cards */}
+      {/* Summary cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div className="surface kpi-card">
           <div className="kpi-top">
-            <span>TOTAL MULTI-CLOUD SPEND</span>
+            <span>TOTAL CLOUD COSTS</span>
             <span className="kpi-icon"><Wallet size={17} /></span>
           </div>
           <div className="kpi-value">{money(totalSpend)}<span className="text-xs font-normal text-muted-foreground">/mo</span></div>
           <div className="kpi-foot">
-            <span className="text-muted-foreground">{money(executiveSummary.annualizedSpend)}/yr run-rate · {executiveSummary.totalResources.toLocaleString()} assets</span>
+            <span className="text-muted-foreground">{money(executiveSummary.annualizedSpend)}/yr estimated · {executiveSummary.totalResources.toLocaleString()} resources</span>
           </div>
         </div>
 
         <Link to="/recommendations" className="surface kpi-card hover:border-primary/40 transition-colors block">
           <div className="kpi-top">
-            <span>IDENTIFIED SAVINGS</span>
+            <span>POSSIBLE SAVINGS</span>
             <span className="kpi-icon text-emerald-400"><TrendingDown size={17} /></span>
           </div>
           <div className="kpi-value text-emerald-400">{money(totalSavings)}<span className="text-xs font-normal text-muted-foreground">/mo</span></div>
           <div className="kpi-foot">
-            <span className="text-emerald-400/90 font-medium">Across {executiveSummary.flaggedResources} unique flagged assets</span>
+            <span className="text-emerald-400/90 font-medium">Across {executiveSummary.flaggedResources} resources</span>
           </div>
         </Link>
 
         <div className="surface kpi-card">
           <div className="kpi-top">
-            <span>SAVING OPPORTUNITY %</span>
+            <span>POTENTIAL SAVINGS (%)</span>
             <span className="kpi-icon"><Gauge size={17} /></span>
           </div>
           <div className="kpi-value">{savingOppPct}%</div>
           <div className="kpi-foot">
             <span className="text-muted-foreground">
-              {executiveSummary.highPriorityCount} High priority · {executiveSummary.aiRecommendationsCount} AI recommendations
+              {executiveSummary.highPriorityCount} high priority · {executiveSummary.aiRecommendationsCount} AI recommendations
             </span>
           </div>
         </div>
 
         <div className="surface kpi-card">
           <div className="kpi-top">
-            <span>COST ANOMALIES</span>
+            <span>COST SPIKES</span>
             <span className={cn('kpi-icon', anomalyCount > 0 ? 'text-amber-400' : 'text-emerald-400')}>
               <AlertTriangle size={17} />
             </span>
@@ -490,7 +485,7 @@ export function DashboardView() {
             <span className="text-muted-foreground">
               {anomalyCount > 0 && anomalies[0]
                 ? `Top spike: ${anomalies[0].name} (${anomalies[0].spikeMultiplier}x peer avg)`
-                : 'No abnormal cost spikes detected'}
+                : 'No unusual cost spikes'}
             </span>
           </div>
         </div>
@@ -502,15 +497,15 @@ export function DashboardView() {
           <div className="flex items-center gap-2.5 text-xs">
             <AlertTriangle size={16} className="text-amber-400 shrink-0" />
             <div>
-              <strong className="text-foreground font-semibold">{anomalyCount} Cost Spikes Detected</strong>
+              <strong className="text-foreground font-semibold">{anomalyCount} cost spikes</strong>
               <span className="text-muted-foreground ml-2">
-                Highest outlier: <strong className="text-foreground">{anomalies[0].name}</strong> ({anomalies[0].provider} · {anomalies[0].service}) at{' '}
-                <strong className="text-amber-400">{money(anomalies[0].cost)}/mo</strong> ({anomalies[0].spikeMultiplier}x peer avg of {money(anomalies[0].peerAvg)})
+                Highest: <strong className="text-foreground">{anomalies[0].name}</strong> ({anomalies[0].provider} · {anomalies[0].service}) at{' '}
+                <strong className="text-amber-400">{money(anomalies[0].cost)}/mo</strong> ({anomalies[0].spikeMultiplier}x similar-resource average)
               </span>
             </div>
           </div>
           <Button variant="outline" size="sm" asChild className="h-7 text-xs border-amber-500/30 hover:bg-amber-500/10">
-            <Link to="/recommendations">Inspect Spikes</Link>
+            <Link to="/recommendations">Review recommendations</Link>
           </Button>
         </div>
       )}
@@ -519,8 +514,7 @@ export function DashboardView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <section className="surface chart-surface lg:col-span-7">
           <SectionHeading
-            title="Multi-cloud spend trend"
-            detail="Spend trajectory across AWS, Azure, and GCP"
+            title="Cloud costs over time"
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1 bg-secondary/60 p-0.5 rounded-lg border border-border">
@@ -558,7 +552,7 @@ export function DashboardView() {
         </section>
 
         <section className="surface p-5 rounded-xl border border-border lg:col-span-5 flex flex-col justify-between gap-3">
-          <SectionHeading title="Provider breakdown" detail="Click a provider to open Cost Usage drill-down" />
+          <SectionHeading title="Costs by provider" />
           <div className="space-y-3 flex-1 flex flex-col justify-center">
             {providersList.map(({ key, label, dotClass }) => {
               const meta = providerMeta?.[key] ?? { total: 0, serviceCount: 0 };
@@ -586,8 +580,8 @@ export function DashboardView() {
                     <div className={cn('h-full rounded-full', dotClass)} style={{ width: `${Math.min(100, share)}%` }} />
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>{meta.serviceCount} active services</span>
-                    <span className="text-emerald-400 font-medium">{money(pSavings)}/mo identified</span>
+                    <span>{meta.serviceCount} services</span>
+                    <span className="text-emerald-400 font-medium">{money(pSavings)}/mo possible savings</span>
                   </div>
                 </button>
               );
@@ -600,8 +594,8 @@ export function DashboardView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <section className="surface table-surface lg:col-span-7">
           <SectionHeading
-            title="Top optimization opportunities"
-            detail="Highest monthly savings across your cloud accounts"
+            title="Top savings opportunities"
+            detail="Ranked by estimated monthly savings"
             action={
               <Button variant="ghost" size="sm" asChild className="text-xs text-primary gap-1 h-7">
                 <Link to="/recommendations">
@@ -645,19 +639,19 @@ export function DashboardView() {
                 ))}
               </tbody>
             </table>
-            {top5.length === 0 && <Empty text="No optimization findings for this dataset." />}
+            {top5.length === 0 && <Empty text="No savings opportunities found." />}
           </div>
         </section>
 
         <section className="surface p-5 rounded-xl border border-border lg:col-span-5 flex flex-col justify-between gap-3">
-          <SectionHeading title="Workload category breakdown" detail="Monthly spend & identified savings by category" />
+          <SectionHeading title="Costs by category" />
           <div className="space-y-3 flex-1">
             {categories.slice(0, 6).map(c => (
               <div key={c.category} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-semibold text-foreground truncate">{c.category}</span>
-                    <span className="text-[10px] text-muted-foreground">({c.resourceCount.toLocaleString()} assets)</span>
+                    <span className="text-[10px] text-muted-foreground">({c.resourceCount.toLocaleString()} resources)</span>
                   </div>
                   <div className="text-right shrink-0">
                     <strong className="text-foreground font-semibold">{money(c.cost)}</strong>
@@ -669,7 +663,7 @@ export function DashboardView() {
                 </div>
                 {c.savings > 0 && (
                   <div className="text-[10px] text-emerald-400 text-right font-medium">
-                    {money(c.savings)}/mo savings potential
+                    Possible savings: {money(c.savings)}/mo
                   </div>
                 )}
               </div>
@@ -683,24 +677,24 @@ export function DashboardView() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         <Link to="/cost-usage" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cost Usage</span>
-            <p className="text-xs text-foreground mt-1">Daily/Monthly spend curves, service table &amp; CSV export</p>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Costs</span>
+            <p className="text-xs text-foreground mt-1">By service, with export</p>
           </div>
           <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
         </Link>
 
         <Link to="/unused-services" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Unused Services</span>
-            <p className="text-xs text-foreground mt-1">{executiveSummary.unusedCount} idle assets · {money(executiveSummary.unusedCost)}/mo under review</p>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Low utilization</span>
+            <p className="text-xs text-foreground mt-1">{executiveSummary.unusedCount} resources · {money(executiveSummary.unusedCost)}/mo to review</p>
           </div>
           <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
         </Link>
 
         <Link to="/low-utilization" className="surface p-4 rounded-xl border border-border hover:border-primary/40 transition-all flex items-center justify-between gap-3 group">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Resource Utilization</span>
-            <p className="text-xs text-foreground mt-1">{executiveSummary.utilizationCount} tracked workloads across all CPU/RAM bands</p>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Resource use</span>
+            <p className="text-xs text-foreground mt-1">{executiveSummary.utilizationCount} resources · CPU and memory</p>
           </div>
           <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
         </Link>
@@ -716,7 +710,7 @@ const {providerMeta,services,unused,resources,recommendations}=useDataset(); con
  return <div className="view-stack"><div className="toolbar-row"><div className="period-tabs" role="group" aria-label="Cost period">{(['Daily','Monthly','Custom'] as Period[]).map(p=><Button key={p} variant="ghost" onClick={()=>setPeriod(p)} className={cn('period-button',period===p&&'period-active')}>{p==='Custom'&&<CalendarDays size={13}/>}{p==='Custom'?'Custom range':p}</Button>)}</div><span className="text-xs text-muted-foreground hidden sm:block">{period==='Daily'?'Daily view · Last 30 days':period==='Monthly'?'January – December 2026':'Selected date range'}</span></div>{period==='Custom'&&<div className="date-range"><label>From <Input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label><label>To <Input type="date" value={to} min={from} onChange={e=>setTo(e.target.value)}/></label></div>}
  <div className="kpi-grid"><div className="surface kpi-card"><div className="kpi-top"><span>Total Cost</span><span className="kpi-icon"><Wallet size={17}/></span></div><div className="kpi-value">{money(meta.total)}</div><div className="kpi-foot"><TrendChange change={meta.change}/><span>vs. previous period</span></div></div><div className="surface kpi-card"><div className="kpi-top"><span>Average Monthly Cost</span><span className="kpi-icon"><CalendarDays size={17}/></span></div><div className="kpi-value">{money(meta.average)}</div><div className="kpi-foot"><span className="tiny-spark"><span className="h-1 w-1 rounded-full bg-primary"/> Based on last 12 months</span></div></div><div className="surface kpi-card"><div className="kpi-top"><span>Active Services</span><span className="kpi-icon"><Server size={17}/></span></div><div className="kpi-value">{meta.serviceCount}</div><div className="kpi-foot"><span className="tiny-spark"><span className="h-1 w-1 rounded-full bg-success"/> Across {meta.name}</span></div></div></div>
  <div className="chart-grid"><section className="surface chart-surface"><SectionHeading title="Cost trend" detail={`${period==='Daily'?'Daily':'Monthly'} spending over time`} action={<span className="chart-legend"><span style={{background:meta.color}}/>{cloud}</span>}/><TrendChart cloud={cloud} period={period} from={from} to={to}/></section><section className="surface breakdown-surface"><SectionHeading title="Cost breakdown" detail="Spend by service"/><div className="breakdown-total"><span className="breakdown-label">TOP SERVICE</span><strong>{list[0]?.name}</strong><span>{money(list[0]?.cost ?? 0)} <small>this period</small></span></div><DistributionChart services={list} cloud={cloud}/><div className="breakdown-list">{list.slice(0,3).map((s,i)=><div key={s.name}><span><i className={cn('breakdown-dot',i===0?'dot-primary':i===1?'dot-azure':'dot-gcp')}/>{s.name}</span><strong>{Math.round(s.cost/meta.total*100)}%</strong></div>)}</div></section></div>
- {dashboard&&<div className="insight-strip"><div className="insight-icon"><Sparkles size={18}/></div><div><strong>There’s room to optimize</strong><p>{recommendations.filter(r=>r.provider===cloud).length} recommendations could help reduce your {cloud} spending this month.</p></div><Button variant="ghost" asChild className="ml-auto text-primary shrink-0"><Link to="/recommendations">Explore insights <ArrowRight size={15}/></Link></Button></div>}
+ {dashboard&&<div className="insight-strip"><div className="insight-icon"><Sparkles size={18}/></div><div><strong>Recommendations</strong><p>{recommendations.filter(r=>r.provider===cloud).length} ways to lower {cloud} costs.</p></div><Button variant="ghost" asChild className="ml-auto text-primary shrink-0"><Link to="/recommendations">View recommendations <ArrowRight size={15}/></Link></Button></div>}
  <section className="surface table-surface"><SectionHeading title="Service costs" detail={`A closer look at your ${cloud} services`} action={<span className="count-tag">{list.length} SERVICES</span>}/><div className="table-controls"><div className="search-field"><Search size={15}/><Input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="Search services..." aria-label="Search services"/></div><Button variant="outline" size="sm" className="export-button" onClick={()=>{const csv=['Service,Cost,Change',...shown.map(s=>`"${s.name}",${s.cost},${s.change}`)].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`${cloud.toLowerCase()}-service-costs.csv`;a.click();URL.revokeObjectURL(a.href);notify('Service costs exported.')}}><Download size={14}/> Export</Button></div><div className="table-scroll"><table><thead><tr><th><Button variant="ghost" onClick={()=>setSorting('name')}>SERVICE <ChevronDown size={12}/></Button></th><th><Button variant="ghost" onClick={()=>setSorting('cost')}>COST <ChevronDown size={12}/></Button></th><th><Button variant="ghost" onClick={()=>setSorting('change')}>CHANGE <ChevronDown size={12}/></Button></th><th>TREND</th><th className="text-right">SHARE</th></tr></thead><tbody>{shown.slice((page-1)*5,page*5).map(s=><tr key={s.name}><td className="font-medium text-foreground"><span className="service-icon"><Cloud size={15}/></span>{s.name}</td><td className="font-semibold text-foreground">{money(s.cost)}</td><td><TrendChange change={s.change}/></td><td><Sparkline values={s.trend} positive={s.change>=0}/></td><td className="text-right text-muted-foreground">{(s.cost/meta.total*100).toFixed(1)}%</td></tr>)}</tbody></table>{!shown.length&&<Empty/>}</div><Pager page={page} setPage={setPage} total={shown.length}/></section></div>
 }
 export function UnusedView() {
@@ -752,18 +746,18 @@ export function UnusedView() {
      <div>
        <span className="summary-icon warning"><CircleAlert size={21}/></span>
        <span>
-         <strong>{potential} potentially unused {filter === 'All' ? 'cloud' : filter} services</strong>
-         <small>Activity signals suggest these {filter === 'All' ? '' : filter + ' '}services need a closer look—not automatic removal.</small>
+         <strong>{potential} services with low utilization</strong>
+         <small>Review usage before deciding whether to keep them.</small>
        </span>
      </div>
      <div className="summary-stat">
        <strong>{money(totalCost)}</strong>
-       <small>{filter === 'All' ? 'total' : filter} monthly cost under review</small>
+       <small>monthly cost to review</small>
      </div>
    </div>
-   <div className="callout"><Info size={17}/><span>Low cost alone does not mean a {filter === 'All' ? 'cloud' : filter} service is unused. Review activity and ownership before taking action.</span></div>
+   <div className="callout"><Info size={17}/><span>Low cost alone doesn't mean a service has low utilization. Check usage and ownership before taking action.</span></div>
    <section className="surface table-surface">
-     <SectionHeading title={`${filter === 'All' ? 'All' : filter} services to review`} detail={`Activity-based signals across ${filter === 'All' ? 'connected clouds' : filter}`} action={<span className="count-tag">{rows.length} SERVICES</span>}/>
+     <SectionHeading title={`${filter === 'All' ? 'Services to review' : filter + ' services to review'}`} action={<span className="count-tag">{rows.length} SERVICES</span>}/>
      <TableControls query={query} setQuery={v=>{setQuery(v);setPage(1)}} placeholder={`Search ${filter === 'All' ? '' : filter + ' '}services...`} filter={filter} setFilter={onFilterChange} filters={['All','AWS','Azure','GCP']}/>
      <div className="table-scroll">
        <table>
@@ -771,17 +765,73 @@ export function UnusedView() {
            <tr><th>SERVICE</th><th>PROVIDER</th><th>CURRENT COST</th><th>LAST ACTIVITY</th><th>STATUS</th><th></th></tr>
          </thead>
          <tbody>
-           {rows.slice((page-1)*5,page*5).map(x=><tr key={x.id} className="clickable-row" onClick={()=>setSelected(x)}><td><strong className="text-foreground font-medium block">{x.name}</strong><small className="flex items-center gap-1.5">{x.service}{x.category && <span className="text-[10px] bg-secondary/80 text-muted-foreground px-1.5 py-0.2 rounded border border-border font-medium">{x.category}</span>}</small></td><td><ProviderBadge provider={x.provider}/></td><td className="font-semibold text-foreground">{money(x.cost)}<small>/mo</small></td><td>{x.lastActivity}</td><td><span className={cn('status-pill',x.status==='Potentially Unused'?'status-amber':'status-muted')}>{x.status}</span></td><td><Button variant="ghost" size="icon" aria-label={`View ${x.name}`} onClick={e=>{e.stopPropagation();setSelected(x)}}><ArrowRight size={16}/></Button></td></tr>)}
+           {rows.slice((page-1)*5,page*5).map(x=><tr key={x.id} className="clickable-row" onClick={()=>setSelected(x)}><td><strong className="text-foreground font-medium block">{x.name}</strong><small className="flex items-center gap-1.5">{x.service}{x.category && <span className="text-[10px] bg-secondary/80 text-muted-foreground px-1.5 py-0.2 rounded border border-border font-medium">{x.category}</span>}</small></td><td><ProviderBadge provider={x.provider}/></td><td className="font-semibold text-foreground">{money(x.cost)}<small>/mo</small></td><td>{x.lastActivity}</td><td><span className={cn('status-pill',x.status==='Potentially Unused'?'status-amber':'status-muted')}>{x.status === 'Potentially Unused' ? 'Low utilization' : x.status}</span></td><td><Button variant="ghost" size="icon" aria-label={`View ${x.name}`} onClick={e=>{e.stopPropagation();setSelected(x)}}><ArrowRight size={16}/></Button></td></tr>)}
          </tbody>
        </table>
-       {!rows.length&&<Empty text={`No unused services found for ${filter === 'All' ? 'your filters' : filter}.`}/>}
+       {!rows.length&&<Empty text={`No services found for ${filter === 'All' ? 'these filters' : filter}.`}/>}
      </div>
      <Pager page={page} setPage={setPage} total={rows.length}/>
    </section>
    <FindingDrawer item={selected} onClose={()=>setSelected(null)}/>
  </div>;
 }
-function FindingDrawer({item,onClose}: {item:Finding|null;onClose:()=>void}) {return <Sheet open={!!item} onOpenChange={open=>!open&&onClose()}><SheetContent className="detail-drawer overflow-y-auto w-full sm:max-w-[480px]"><SheetHeader><div className="drawer-kicker">SERVICE REVIEW</div><SheetTitle>{item?.name}</SheetTitle><SheetDescription>{item?.name} · <span className="text-foreground font-medium">{item?.category || item?.service}</span> · {item?.provider}</SheetDescription></SheetHeader>{item&&<div className="drawer-body"><span className="status-pill status-amber">{item.status}</span><div className="drawer-metrics"><div><small>MONTHLY COST</small><strong>{money(item.cost)}</strong></div><div><small>LAST ACTIVITY</small><strong className="text-base">{item.lastActivity}</strong></div></div><div className="drawer-section"><h3>Cost history</h3><div className="history-bars">{item.history.map((v,i)=><div key={i}><span style={{height:`${v/Math.max(...item.history)*85}%`}}/><small>{['May','Jun','Jul','Aug','Sep','Oct'][i]}</small></div>)}</div></div><div className="drawer-section"><h3>Activity & evidence</h3>{item.evidence?.includes(' | ') ? (<div className="space-y-1.5 mt-2">{item.evidence.split(' | ').map((part, idx) => (<div key={idx} className="flex items-center gap-2 text-xs text-foreground font-mono bg-secondary/60 px-2.5 py-1.5 rounded border border-border/70"><span className="w-1.5 h-1.5 rounded-full bg-primary flex-none" /><span>{part}</span></div>))}</div>) : (<p>{item.evidence}</p>)}</div><div className="drawer-section"><h3>Recommendation</h3><p>{item.action}</p></div><div className="drawer-note"><Info size={15}/> Activity is an indicator, not proof. Always validate before making changes.</div></div>}</SheetContent></Sheet>}
+function FindingDrawer({ item, onClose }: { item: Finding | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!item} onOpenChange={open => !open && onClose()}>
+      <SheetContent className="detail-drawer overflow-y-auto w-full sm:max-w-[480px]">
+        <SheetHeader>
+          <div className="drawer-kicker">SERVICE DETAILS</div>
+          <SheetTitle>{item?.name}</SheetTitle>
+          <SheetDescription>
+            {item?.name} · <span className="text-foreground font-medium">{item?.category || item?.service}</span> · {item?.provider}
+          </SheetDescription>
+        </SheetHeader>
+        {item && (
+          <div className="drawer-body">
+            <span className="status-pill status-amber">
+              {item.status === 'Potentially Unused' ? 'Low utilization' : item.status}
+            </span>
+            <div className="drawer-metrics">
+              <div><small>MONTHLY COST</small><strong>{money(item.cost)}</strong></div>
+              <div><small>LAST ACTIVITY</small><strong className="text-base">{item.lastActivity}</strong></div>
+            </div>
+            <div className="drawer-section">
+              <h3>Cost history</h3>
+              <div className="history-bars">
+                {item.history.map((value, index) => (
+                  <div key={index}>
+                    <span style={{ height: `${value / Math.max(...item.history) * 85}%` }} />
+                    <small>{['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'][index]}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="drawer-section">
+              <h3>Activity</h3>
+              {item.evidence?.includes(' | ') ? (
+                <div className="space-y-1.5 mt-2">
+                  {item.evidence.split(' | ').map((part, index) => (
+                    <div key={index} className="flex items-center gap-2 text-xs text-foreground font-mono bg-secondary/60 px-2.5 py-1.5 rounded border border-border/70">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary flex-none" />
+                      <span>{plainEvidence(part)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p>{plainEvidence(item.evidence || '')}</p>
+              )}
+            </div>
+            <div className="drawer-section">
+              <h3>Suggested action</h3>
+              <p>{item.action}</p>
+            </div>
+            <div className="drawer-note"><Info size={15} /> Check with your team before making changes.</div>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
 export function UtilizationView() {
  const {providerMeta,resources}=useDataset();
  const {cloud,setCloud,isFetching}=useCloudApp();
@@ -815,11 +865,11 @@ export function UtilizationView() {
  };
 
  const getUtilStatus = (cpu: number) => {
-   if (cpu < 10) return { label: 'Idle', cls: 'bg-rose-500/10 text-rose-400 border-rose-500/20' };
-   if (cpu < 25) return { label: 'Underutilized', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
-   if (cpu <= 75) return { label: 'Optimal', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
-   if (cpu <= 85) return { label: 'High Load', cls: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' };
-   return { label: 'Overutilized', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' };
+   if (cpu < 10) return { label: 'Very low use', cls: 'bg-rose-500/10 text-rose-400 border-rose-500/20' };
+   if (cpu < 25) return { label: 'Low use', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
+   if (cpu <= 75) return { label: 'Typical use', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+   if (cpu <= 85) return { label: 'High use', cls: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' };
+   return { label: 'Very high use', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' };
  };
 
  const cloudItems = resources.filter(x => (filter === 'All' ? true : x.provider === filter));
@@ -843,18 +893,18 @@ export function UtilizationView() {
 
  const bandOptions: Array<{ id: typeof utilBand; label: string }> = [
    { id: 'all', label: 'All' },
-   { id: 'lt10', label: 'Idle (< 10%)' },
+   { id: 'lt10', label: 'Very low (< 10%)' },
    { id: 'lt25', label: 'Low (< 25%)' },
-   { id: 'opt', label: 'Optimal (25–75%)' },
+   { id: 'opt', label: 'Typical (25–75%)' },
    { id: 'gt75', label: 'High (> 75%)' },
-   { id: 'gt85', label: 'Overutilized (> 85%)' },
+   { id: 'gt85', label: 'Very high (> 85%)' },
    { id: 'custom', label: 'Custom' },
  ];
 
  return <div className="view-stack">
    <div className="util-top">
      <div className="surface util-chart">
-       <SectionHeading title={`${filter === 'All' ? 'Multi-Cloud' : filter} resource utilization`} detail={`Average CPU and memory · last 14 days · ${filter === 'All' ? 'All Providers' : filter}`} action={<div className="legend-inline"><span><i className="dot-primary" style={{background: activeColor}}/>{filter === 'All' ? '' : filter + ' '}CPU</span><span><i className="dot-azure"/>Memory</span></div>}/>
+       <SectionHeading title="Resource use over the last 14 days" detail="Average CPU and memory" action={<div className="legend-inline"><span><i className="dot-primary" style={{background: activeColor}}/>{filter === 'All' ? '' : filter + ' '}CPU</span><span><i className="dot-azure"/>Memory</span></div>}/>
        <UtilizationChart cloud={activeProvider}/>
      </div>
      <div className="surface util-insight">
@@ -864,16 +914,16 @@ export function UtilizationView() {
          <strong>{totalSavings > 0 ? money(totalSavings) : `${avgCpu}% avg CPU`}{totalSavings > 0 && <small>/month</small>}</strong>
          <p>
            Showing {rows.length} {filter === 'All' ? '' : filter + ' '}resources
-           {totalSavings > 0 ? ` with ${avgCpu}% avg CPU and recoverable rightsizing savings.` : ` matching the selected utilization threshold.`}
+           {totalSavings > 0 ? ` · ${avgCpu}% average CPU.` : ` matching this usage range.`}
          </p>
        </div>
-       <span className="util-insight-bottom"><ShieldCheck size={15}/> Includes idle, optimal, and high-load workloads.</span>
+       <span className="util-insight-bottom"><ShieldCheck size={15}/> Includes low, typical, and high usage.</span>
      </div>
    </div>
    <section className="surface table-surface">
-     <SectionHeading title={`${filter === 'All' ? 'Multi-Cloud' : filter} resource utilization`} detail={`Inspect CPU and memory load across all ${filter === 'All' ? 'cloud' : filter} usage levels`} action={<span className="count-tag">{rows.length} RESOURCES</span>}/>
+     <SectionHeading title="Resources by usage" action={<span className="count-tag">{rows.length} RESOURCES</span>}/>
 
-     <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3" role="group" aria-label="Utilization threshold filter">
+     <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3" role="group" aria-label="Resource usage range">
        {bandOptions.map(opt => (
          <Button
            key={opt.id}
@@ -890,13 +940,13 @@ export function UtilizationView() {
      {utilBand === 'custom' && (
        <div className="flex flex-wrap items-center gap-3 px-4 pb-3 text-xs">
          <div className="flex items-center gap-1.5">
-           <span className="text-muted-foreground font-medium">Metric:</span>
+           <span className="text-muted-foreground font-medium">Measure:</span>
            <Select value={customMetric} onValueChange={v => { setCustomMetric(v as any); setPage(1); }}>
              <SelectTrigger className="h-8 w-[130px] text-xs"><SelectValue /></SelectTrigger>
              <SelectContent>
                <SelectItem value="cpu">CPU %</SelectItem>
                <SelectItem value="memory">Memory %</SelectItem>
-               <SelectItem value="peak">Peak (Max %)</SelectItem>
+               <SelectItem value="peak">Peak use</SelectItem>
              </SelectContent>
            </Select>
          </div>
@@ -929,7 +979,7 @@ export function UtilizationView() {
      <div className="table-scroll">
        <table>
          <thead>
-           <tr><th>RESOURCE</th><th>PROVIDER</th><th>STATUS</th><th>CPU</th><th>MEMORY</th><th>COST</th><th>EST. SAVINGS</th><th></th></tr>
+           <tr><th>RESOURCE</th><th>PROVIDER</th><th>STATUS</th><th>CPU</th><th>MEMORY</th><th>COST</th><th>POSSIBLE SAVINGS</th><th></th></tr>
          </thead>
          <tbody>
            {rows.slice((page-1)*8,page*8).map(x=>{
@@ -949,14 +999,14 @@ export function UtilizationView() {
            })}
          </tbody>
        </table>
-       {!rows.length&&<Empty text={`No resources matched the selected utilization filter.`}/>}
+       {!rows.length&&<Empty text="No resources match these filters."/>}
      </div>
      <Pager page={page} setPage={setPage} total={rows.length} pageSize={8}/>
    </section>
    <Sheet open={!!selected} onOpenChange={open=>!open&&setSelected(null)}>
      <SheetContent className="detail-drawer overflow-y-auto w-full sm:max-w-[480px]">
-       <SheetHeader><div className="drawer-kicker">RESOURCE REVIEW</div><SheetTitle>{selected?.name}</SheetTitle><SheetDescription>{selected?.name} · <span className="text-foreground font-medium">{selected?.category || selected?.service}</span> · {selected?.provider}</SheetDescription></SheetHeader>
-       {selected&&<div className="drawer-body"><div className="drawer-metrics"><div><small>CPU UTILIZATION</small><strong>{selected.cpu}%</strong></div><div><small>MEMORY UTILIZATION</small><strong>{selected.memory}%</strong></div></div><div className="drawer-section"><h3>Estimated impact</h3><p>Current cost: {money(selected.cost)}/month. Estimated savings: {money(selected.savings)}/month.</p></div><div className="drawer-section"><h3>Suggested action</h3><p>{selected.recommendation}. Validate peak usage and performance requirements first.</p></div></div>}
+       <SheetHeader><div className="drawer-kicker">RESOURCE DETAILS</div><SheetTitle>{selected?.name}</SheetTitle><SheetDescription>{selected?.name} · <span className="text-foreground font-medium">{selected?.category || selected?.service}</span> · {selected?.provider}</SheetDescription></SheetHeader>
+       {selected&&<div className="drawer-body"><div className="drawer-metrics"><div><small>CPU USE</small><strong>{selected.cpu}%</strong></div><div><small>MEMORY USE</small><strong>{selected.memory}%</strong></div></div><div className="drawer-section"><h3>Estimated savings</h3><p>Current cost: {money(selected.cost)}/month. Possible savings: {money(selected.savings)}/month.</p></div><div className="drawer-section"><h3>Suggested action</h3><p>{selected.recommendation}. Check peak usage and performance needs first.</p></div></div>}
      </SheetContent>
    </Sheet>
  </div>;
@@ -1013,12 +1063,11 @@ export function RecommendationsView() {
   return <div className="view-stack">
     <div className="rec-feature">
       <div className="rec-feature-content">
-        <div className="rec-feature-eyebrow"><ShieldCheck size={14}/> {filter === 'All' ? 'MULTI-CLOUD' : filter} COST OPTIMIZATION INSIGHTS</div>
+        <div className="rec-feature-eyebrow"><ShieldCheck size={14}/> {filter === 'All' ? 'ALL CLOUDS' : filter} RECOMMENDATIONS</div>
         <strong>{money(total)}<span>/mo</span></strong>
-        <p>in potential monthly savings identified across your {filter === 'All' ? 'cloud' : filter} infrastructure</p>
+        <p>possible savings per month</p>
         <div className="rec-feature-meta">
-          <span><Check size={14}/> {cloudItems.length} actionable {filter === 'All' ? '' : filter + ' '}recommendations</span>
-          <span><ShieldCheck size={14}/> Verified usage &amp; billing metrics</span>
+          <span><Check size={14}/> {cloudItems.length} recommendations</span>
         </div>
       </div>
       <div className="rec-feature-art" aria-hidden="true">
@@ -1041,8 +1090,7 @@ export function RecommendationsView() {
 
     <div className="rec-filter-row flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2>{filter === 'All' ? 'All' : filter} rule recommendations</h2>
-        <p>Prioritized opportunities to reduce {filter === 'All' ? 'cloud' : filter} spend without compromising performance.</p>
+        <h2>{filter === 'All' ? 'Recommendations' : `${filter} recommendations`}</h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={filter} onValueChange={onFilterChange}>
@@ -1068,7 +1116,7 @@ export function RecommendationsView() {
               </span>
             </div>
 
-            <h3>{r.title}</h3>
+            <h3>{plainCloudCopy(r.title)}</h3>
             <div className="rec-resource flex items-center gap-1.5 flex-wrap">
               <ProviderBadge provider={r.provider}/>
               <span className="truncate max-w-[180px] font-medium">{r.resource}</span>
@@ -1081,13 +1129,13 @@ export function RecommendationsView() {
                 </span>
               </div>
             </div>
-            <p className="rec-problem">{r.problem}</p>
+            <p className="rec-problem">{plainEvidence(r.problem)}</p>
             <div className="rec-evidence">
-              <span>EVIDENCE</span>
-              <p>{r.evidence}</p>
+              <span>WHY IT'S FLAGGED</span>
+              <p>{plainEvidence(r.evidence)}</p>
               {r.triggered_rules && r.triggered_rules.length > 1 && (
                 <small className="block mt-1.5 text-[10px] text-muted-foreground">
-                  Additional insight: {r.triggered_rules.filter(tr => !r.title.startsWith(tr.rule_name)).map(tr => tr.rule_name).join(', ')}
+                  Also flagged: {r.triggered_rules.filter(tr => !r.title.startsWith(tr.rule_name)).map(tr => tr.rule_name).join(', ')}
                 </small>
               )}
             </div>
@@ -1098,16 +1146,6 @@ export function RecommendationsView() {
             <div className="rec-actions flex items-center gap-1.5 pt-2">
               <Button variant="outline" size="sm" onClick={()=>setSelected(r)}>Details</Button>
               <Button variant="ghost" size="sm" onClick={()=>setReviewing(r)}>Review</Button>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => setAiModalRec(r)}
-                className="gap-1.5 text-primary text-xs font-semibold ml-auto hover:bg-primary/10"
-                title="Open deep AI analysis modal"
-              >
-                <Sparkles size={13} className="text-amber-400" />
-                <span>AI Advisor</span>
-              </Button>
             </div>
           </article>
         );
@@ -1119,53 +1157,52 @@ export function RecommendationsView() {
     <Sheet open={!!selected} onOpenChange={open=>!open&&setSelected(null)}>
       <SheetContent className="detail-drawer overflow-y-auto w-full sm:max-w-[480px]">
         <SheetHeader>
-          <div className="drawer-kicker">OPTIMIZATION DETAILS</div>
-          <SheetTitle>{selected?.title}</SheetTitle>
+          <div className="drawer-kicker">RECOMMENDATION DETAILS</div>
+          <SheetTitle>{plainCloudCopy(selected?.title || '')}</SheetTitle>
           <SheetDescription>
-            {selected?.resource} · <span className="text-foreground font-medium">{selected ? `${getServiceForRecommendation(selected)} (${getCategoryForRecommendation(selected)})` : 'Service'}</span> · {selected?.provider}
+            {selected?.resource} · <span className="text-foreground font-medium">{selected ? getServiceForRecommendation(selected) : 'Service'}</span> · {selected?.provider}
           </SheetDescription>
         </SheetHeader>
         {selected&&<div className="drawer-body space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn('priority-pill',`priority-${selected.priority.toLowerCase()}`)}>{selected.priority} priority</span>
-            <span className="status-pill status-muted">{selected.confidence}% confidence</span>
             <span className="text-[11px] bg-secondary text-foreground px-2 py-0.5 rounded border border-border font-medium">
               {getCategoryForRecommendation(selected)}
             </span>
           </div>
           <div className="drawer-metrics">
-            <div><small>CURRENT COST</small><strong>{money(selected.cost)}</strong></div>
-            <div><small>POTENTIAL SAVINGS</small><strong className="text-success">{money(selected.savings)}</strong></div>
+            <div><small>MONTHLY COST</small><strong>{money(selected.cost)}</strong></div>
+            <div><small>POSSIBLE MONTHLY SAVINGS</small><strong className="text-success">{money(selected.savings)}</strong></div>
           </div>
           <div className="drawer-section">
-            <h3>Why this was detected</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed mt-1">{selected.problem}</p>
+            <h3>Why this is suggested</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed mt-1">{plainEvidence(selected.problem)}</p>
           </div>
           <div className="drawer-section">
-            <h3>Evidence</h3>
+            <h3>Recent usage</h3>
             {selected.evidence?.includes(' | ') ? (
               <div className="space-y-1.5 mt-2">
                 {selected.evidence.split(' | ').map((part, idx) => (
                   <div key={idx} className="flex items-center gap-2 text-xs text-foreground font-mono bg-secondary/60 px-2.5 py-1.5 rounded border border-border/70">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary flex-none" />
-                    <span>{part}</span>
+                    <span>{plainEvidence(part)}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground leading-relaxed mt-1">{selected.evidence}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-1">{plainEvidence(selected.evidence || '')}</p>
             )}
           </div>
           <div className="drawer-section">
-            <h3>Suggested action</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed mt-1">{selected.action}</p>
+            <h3>Suggested change</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed mt-1">{plainCloudCopy(selected.action)}</p>
           </div>
 
           {selected.triggered_rules && selected.triggered_rules.length > 1 && (
             <div className="drawer-section">
-              <h3>Related Insights ({selected.triggered_rules.length})</h3>
+              <h3>Other findings ({selected.triggered_rules.length})</h3>
               <p className="text-[11px] text-muted-foreground mt-1 mb-2">
-                Multiple optimization signals were found for this resource. Net savings ({money(selected.savings)}/mo) reflects the highest-impact option to avoid double-counting.
+                  Only the largest savings estimate is counted.
               </p>
               <div className="space-y-2">
                 {selected.triggered_rules.map((tr, idx) => (
@@ -1175,7 +1212,7 @@ export function RecommendationsView() {
                       <span className="font-mono text-[11px] text-emerald-400 font-semibold shrink-0">{money(tr.savings)}/mo</span>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>{tr.problem || tr.action}</span>
+                      <span>{plainEvidence(tr.problem || tr.action)}</span>
                       <span className="shrink-0 ml-2">{tr.severity} priority</span>
                     </div>
                   </div>
@@ -1188,7 +1225,7 @@ export function RecommendationsView() {
           <div className="drawer-section border-t border-border pt-4">
             <div className="flex items-center justify-between mb-2">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                <Sparkles size={14} className="text-primary" /> AI FinOps Advisor
+                <Sparkles size={14} className="text-primary" /> AI recommendation
               </h3>
               <Button 
                 variant="outline" 
@@ -1200,16 +1237,13 @@ export function RecommendationsView() {
                 className="h-7 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10"
               >
                 <Sparkles size={11} className="text-amber-400" />
-                <span>Open AI Modal</span>
+                <span>View AI recommendation</span>
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Detailed usage analysis, target instance suggestions, and copyable CLI commands are available in the AI advisor.
-            </p>
           </div>
 
-          <div className="drawer-note"><Info size={15}/> Savings are estimates. Verify workload requirements before making changes.</div>
-          <Button className="w-full" onClick={()=>{setReviewing(selected);setSelected(null)}}>Review & decide <ArrowRight size={15}/></Button>
+          <div className="drawer-note"><Info size={15}/> Savings are estimates. Make sure this change works for you before applying it.</div>
+          <Button className="w-full" onClick={()=>{setReviewing(selected);setSelected(null)}}>Review this idea <ArrowRight size={15}/></Button>
         </div>}
       </SheetContent>
     </Sheet>
@@ -1237,14 +1271,14 @@ export function AccountView() {
   const name = user ? user.name : 'Cloud Administrator';
   const email = user ? user.email : 'admin@cloudadvisor.io';
   const initials = user ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : 'CA';
-  const role = user ? 'Enterprise Administrator' : 'Cloud Administrator';
+  const role = user ? 'Workspace admin' : 'Cloud admin';
 
   return <div className="view-stack account-view">
     {!user && (
       <div className="callout flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ShieldCheck size={18} className="text-primary" />
-          <span>Sign in to manage role-based cloud access and team workspace settings.</span>
+          <span>Sign in to manage your profile and cloud connections.</span>
         </div>
         <Button asChild size="sm" variant="outline"><Link to="/login">Sign in</Link></Button>
       </div>
@@ -1255,13 +1289,13 @@ export function AccountView() {
     </div>
     <div className="account-grid">
       <section className="surface account-section">
-        <SectionHeading title="Profile details" detail="Your workspace identity" />
+        <SectionHeading title="Profile details" />
         <div className="setting-row"><span>Full name</span><strong>{name}</strong></div>
         <div className="setting-row"><span>Email address</span><strong>{email}</strong></div>
         <div className="setting-row"><span>Role</span><strong>{role}</strong></div>
       </section>
       <section className="surface account-section">
-        <SectionHeading title="Preferences" detail="Make Cloud Advisor yours" />
+        <SectionHeading title="Preferences" />
         <div className="setting-row">
           <span>Default cloud</span>
           <Select value={cloud} onValueChange={v => setCloud(v as CloudType)}>
@@ -1271,7 +1305,7 @@ export function AccountView() {
         </div>
         <div className="setting-row">
           <span>Theme preference</span>
-          <Select value={theme} onValueChange={v => { setTheme(v); notify(v === 'Light' ? 'Light theme preference saved for this session.' : 'Dark theme preference saved for this session.') }}>
+          <Select value={theme} onValueChange={v => { setTheme(v); notify(`${v} theme selected.`) }}>
             <SelectTrigger className="account-select"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="Dark">Dark</SelectItem><SelectItem value="Light">Light</SelectItem></SelectContent>
           </Select>
@@ -1321,7 +1355,12 @@ export function AiRecommendationsView() {
       setRecommendations(data || []);
     } catch (err: any) {
       console.error('Failed to load AI recommendations:', err);
-      if (!silent) notify(`Failed to load AI recommendations: ${err?.message || 'Server error'}`);
+      if (!silent) {
+        const detail = err?.message === 'Failed to fetch'
+          ? 'The AI recommendations service could not be reached. Check the connection and try again.'
+          : err?.message || 'Try again later.';
+        notify(`Couldn't load recommendations. ${detail}`);
+      }
     } finally {
       if (!silent) setLoading(false);
     }
@@ -1335,7 +1374,7 @@ export function AiRecommendationsView() {
   const handleBatchAiAnalysis = async () => {
     setBatchAnalyzing(true);
     try {
-      notify(`Running AI Analysis on ${filter === 'All' ? 'multi-cloud' : filter} findings...`);
+      notify(`Checking ${filter === 'All' ? 'resources across all clouds' : `${filter} resources`} to create recommendations...`);
       const res = await apiBatchGenerateAIRecommendations(
         15,
         filter === 'All' ? undefined : filter,
@@ -1351,22 +1390,25 @@ export function AiRecommendationsView() {
         });
       }
       await fetchRecommendations(true);
-      notify(`✨ AI Analysis complete: ${res.recommendations_generated} recommendations generated, saving ${money(res.total_estimated_monthly_savings)}/mo!`);
+      notify(`Created ${res.recommendations_generated} recommendations. Estimated savings: ${money(res.total_estimated_monthly_savings)} per month.`);
     } catch (err: any) {
       console.error('Batch AI analysis error:', err);
-      notify(`AI batch error: ${err?.message || 'Failed to complete analysis'}`);
+      const detail = err?.message === 'Failed to fetch'
+        ? 'The AI recommendations service could not be reached. Check the connection and try again.'
+        : err?.message || 'Try again later.';
+      notify(`Couldn't create recommendations. ${detail}`);
     } finally {
       setBatchAnalyzing(false);
     }
   };
 
-  // 1-Click CLI copy
+  // Copy the suggested command
   const handleCopyCommand = (command: string, id: string) => {
     if (!command) return;
     navigator.clipboard.writeText(command);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
-    notify('CLI command copied to clipboard!');
+    notify('Command copied.');
   };
 
   // Quick Approve Card
@@ -1374,20 +1416,29 @@ export function AiRecommendationsView() {
     try {
       await apiUpdateAIRecommendationStatus(item.resource_id, 'APPROVED');
       setRecommendations(prev => prev.map(r => r.resource_id === item.resource_id ? { ...r, status: 'APPROVED' } : r));
-      notify(`Approved AI recommendation for ${item.resource_name || item.resource_id}!`);
+      notify(`Recommendation for ${item.resource_name || item.resource_id} approved.`);
     } catch (err: any) {
-      notify(`Approval failed: ${err?.message || 'Server error'}`);
+      notify(`Couldn't approve this recommendation: ${err?.message || 'try again later.'}`);
     }
   };
 
   const formatActionTitle = (action?: string, name?: string) => {
     const act = (action || '').toUpperCase();
     const label = name || 'resource';
-    if (act === 'RIGHTSIZE') return `Downsize ${label}`;
+    if (act === 'RIGHTSIZE') return `Resize ${label}`;
     if (act === 'TERMINATE') return `Remove ${label}`;
     if (act === 'STOP') return `Stop ${label}`;
     if (act === 'SCHEDULE') return `Schedule ${label}`;
+    if (act === 'STORAGE_DOWNGRADE') return `Lower storage cost for ${label}`;
+    if (act === 'NO_ACTION') return `No change needed for ${label}`;
     return `Optimize ${label}`;
+  };
+  const actionLabels: Record<string, string> = {
+    RIGHTSIZE: 'Resize',
+    TERMINATE: 'Remove',
+    STOP: 'Stop',
+    STORAGE_DOWNGRADE: 'Use lower-cost storage',
+    NO_ACTION: 'No change',
   };
 
   // Open Full Modal
@@ -1463,21 +1514,13 @@ export function AiRecommendationsView() {
       {/* Hero Feature Card */}
       <div className="rec-feature border border-primary/20 bg-gradient-to-br from-card via-card to-primary/5">
         <div className="rec-feature-content">
-          <div className="rec-feature-eyebrow flex items-center gap-1.5 text-primary font-bold">
-            <Sparkles size={14} className="text-amber-400" />
-            <span>AI FINOPS ADVISOR · MULTI-CLOUD OPTIMIZATION</span>
-          </div>
-          <strong>{money(totalSavings)}<span>/mo</span></strong>
+          <strong>{money(totalSavings)}<span>/month</span></strong>
           <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-            AI-powered optimization based on 30-day CPU/RAM usage, disk IOPS, and cloud pricing.
+            Recommendations based on recent resource use and cloud pricing.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-3">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Live Engine: Gemini 2.5 Flash / Groq LPU</span>
-            </div>
             <span className="text-xs text-muted-foreground">
-              Run-rate: <strong className="text-foreground">{money(totalSavings * 12)}/yr</strong>
+              Estimated savings per year: <strong className="text-foreground">{money(totalSavings * 12)}</strong>
             </span>
           </div>
         </div>
@@ -1489,10 +1532,10 @@ export function AiRecommendationsView() {
             onClick={() => fetchRecommendations()}
             disabled={loading || batchAnalyzing}
             className="h-9 gap-1.5 text-xs font-semibold"
-            title="Refresh AI Recommendations"
+            title="Refresh recommendations"
           >
             <RefreshCw size={13} className={cn(loading && 'animate-spin text-primary')} />
-            <span>Refresh</span>
+            <span>Refresh recommendations</span>
           </Button>
 
           <Button
@@ -1501,14 +1544,14 @@ export function AiRecommendationsView() {
             disabled={batchAnalyzing}
             onClick={handleBatchAiAnalysis}
             className="h-9 gap-2 bg-primary text-primary-foreground text-xs font-semibold shadow-md hover:bg-primary/90"
-            title="Analyze open findings and generate AI-enriched recommendations via Gemini 2.5 Flash"
+            title="Check cloud resources and create recommendations"
           >
             {batchAnalyzing ? (
               <RefreshCw size={14} className="animate-spin text-primary-foreground" />
             ) : (
               <Sparkles size={14} className="text-amber-300 animate-pulse" />
             )}
-            <span>{batchAnalyzing ? 'Analyzing...' : '✨ Run AI Analysis'}</span>
+            <span>{batchAnalyzing ? 'Creating recommendations...' : 'Get recommendations'}</span>
           </Button>
         </div>
       </div>
@@ -1517,64 +1560,58 @@ export function AiRecommendationsView() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="surface p-4 rounded-xl border border-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-            <span>Projected Savings</span>
+            <span>Possible monthly savings</span>
             <Wallet size={16} className="text-primary" />
           </div>
           <div className="my-2 text-2xl font-bold text-foreground">
-            {money(totalSavings)}<span className="text-xs font-normal text-muted-foreground">/mo</span>
-          </div>
-          <div className="text-[11px] text-emerald-400 flex items-center gap-1">
-            <CheckCircle2 size={12} /> Proactive rightsizing & cleanup
+            {money(totalSavings)}
           </div>
         </div>
 
         <div className="surface p-4 rounded-xl border border-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-            <span>Optimized Resources</span>
+            <span>Suggested changes</span>
             <Server size={16} className="text-primary" />
           </div>
           <div className="my-2 text-2xl font-bold text-foreground">
-            {recommendations.length} <span className="text-xs font-normal text-muted-foreground">assets</span>
+            {recommendations.length} <span className="text-xs font-normal text-muted-foreground">resources</span>
           </div>
           <div className="text-[11px] text-muted-foreground">
-            {pendingCount} awaiting approval sign-off
+            {pendingCount} awaiting review
           </div>
         </div>
 
         <div className="surface p-4 rounded-xl border border-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-            <span>Avg Cost Reduction</span>
+            <span>Average savings</span>
             <TrendingDown size={16} className="text-emerald-400" />
           </div>
           <div className="my-2 text-2xl font-bold text-emerald-400">
             {avgSavingsPct}%
           </div>
-          <div className="text-[11px] text-muted-foreground">
-            Per-asset monthly savings ratio
-          </div>
         </div>
 
         <div className="surface p-4 rounded-xl border border-border flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-            <span>Risk Rating Profile</span>
+            <span>Low-risk recommendations</span>
             <ShieldCheck size={16} className="text-emerald-400" />
           </div>
           <div className="my-2 text-2xl font-bold text-foreground">
-            {lowRiskCount} <span className="text-xs font-normal text-muted-foreground">low risk</span>
+            {lowRiskCount}
           </div>
           <div className="text-[11px] text-emerald-400 flex items-center gap-1">
-            <Zap size={12} /> Zero SLA impact threshold
+            <Zap size={12} /> Expected to have little impact on services
           </div>
         </div>
       </div>
 
       {/* Governance Status Tabs */}
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="AI Governance Status">
+      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Recommendation status">
         {(['All', 'PENDING_APPROVAL', 'APPROVED', 'EXECUTED'] as const).map(t => {
           const count = t === 'All' 
             ? recommendations.length 
             : recommendations.filter(r => (r.status || 'PENDING_APPROVAL') === t).length;
-          const label = t === 'All' ? 'All Insights' : t === 'PENDING_APPROVAL' ? 'Pending Review' : t === 'APPROVED' ? 'Approved' : 'Executed';
+          const label = t === 'All' ? 'All recommendations' : t === 'PENDING_APPROVAL' ? 'Pending review' : t === 'APPROVED' ? 'Approved' : 'Implemented';
           return (
             <Button
               key={t}
@@ -1600,7 +1637,7 @@ export function AiRecommendationsView() {
             <Input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search by resource, service, category, or SKU..."
+              placeholder="Search resources, services, or categories..."
               className="pl-8 h-9 text-xs"
             />
           </div>
@@ -1629,7 +1666,7 @@ export function AiRecommendationsView() {
             <SelectTrigger className="filter-select h-9 text-xs"><SelectValue placeholder="Action" /></SelectTrigger>
             <SelectContent>
               {['All', 'RIGHTSIZE', 'TERMINATE', 'STOP', 'STORAGE_DOWNGRADE'].map(v => (
-                <SelectItem key={v} value={v}>{v === 'All' ? 'All actions' : v}</SelectItem>
+                <SelectItem key={v} value={v}>{v === 'All' ? 'All actions' : actionLabels[v] || v}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -1638,7 +1675,7 @@ export function AiRecommendationsView() {
             <SelectTrigger className="filter-select h-9 text-xs"><SelectValue placeholder="Risk" /></SelectTrigger>
             <SelectContent>
               {['All', 'LOW', 'MEDIUM', 'HIGH'].map(v => (
-                <SelectItem key={v} value={v}>{v === 'All' ? 'All risks' : `${v} Risk`}</SelectItem>
+                <SelectItem key={v} value={v}>{v === 'All' ? 'All risks' : `${v.charAt(0)}${v.slice(1).toLowerCase()} risk`}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -1660,11 +1697,11 @@ export function AiRecommendationsView() {
       ) : filtered.length === 0 ? (
         <div className="empty-state p-12 text-center surface rounded-xl border border-border flex flex-col items-center justify-center gap-3">
           <Sparkles size={32} className="text-primary animate-pulse" />
-          <h3 className="font-semibold text-foreground text-base">No AI Recommendations Found</h3>
+          <h3 className="font-semibold text-foreground text-base">No recommendations found</h3>
           <p className="text-xs text-muted-foreground max-w-md">
-            {recommendations.length === 0 
-              ? "Run AI Analysis to review findings and generate rightsizing recommendations."
-              : "No recommendations matched your current filters. Try resetting provider, action, or risk criteria."}
+            {recommendations.length === 0
+              ? "No recommendations yet."
+              : "No recommendations match these filters. Try changing your selections."}
           </p>
           {recommendations.length === 0 && (
             <Button
@@ -1674,7 +1711,7 @@ export function AiRecommendationsView() {
               className="mt-2 gap-2 bg-primary text-primary-foreground font-semibold"
             >
               <Sparkles size={14} className="text-amber-300" />
-              <span>Run AI Analysis</span>
+              <span>Get recommendations</span>
             </Button>
           )}
         </div>
@@ -1705,7 +1742,7 @@ export function AiRecommendationsView() {
 
                     <div className="flex items-center gap-1.5">
                       <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded border', riskColor)}>
-                        {item.risk_level} Risk
+                        {item.risk_level?.toLowerCase()} risk
                       </span>
                       {isApproved && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -1731,10 +1768,10 @@ export function AiRecommendationsView() {
                           notify('Resource ID copied');
                         }}
                         className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground shrink-0"
-                        title={`Copy ID: ${item.resource_id}`}
+                        title={`Copy resource ID: ${item.resource_id}`}
                       >
                         <Copy size={10} />
-                        <span>ID</span>
+                        <span>Copy ID</span>
                       </button>
                     </div>
                   </div>
@@ -1747,19 +1784,24 @@ export function AiRecommendationsView() {
                       </span>
                       <ArrowRight size={13} className="text-primary shrink-0" />
                       <strong className="text-foreground truncate max-w-[110px]" title={item.target_sku || item.action}>
-                        {item.target_sku || (item.action === 'TERMINATE' ? 'Remove' : 'Stop')}
+                        {item.target_sku || (
+                          item.action === 'TERMINATE' ? 'Remove resource' :
+                          item.action === 'STOP' ? 'Stop resource' :
+                          item.action === 'NO_ACTION' ? 'No change' :
+                          'See suggested change'
+                        )}
                       </strong>
                     </div>
                     <div className="text-right shrink-0 pl-2 border-l border-border/70">
                       <strong className="text-emerald-400 font-bold">
-                        Save {money(item.estimated_monthly_savings)}/mo
+                        Estimated savings: {money(item.estimated_monthly_savings)}/month
                       </strong>
                     </div>
                   </div>
 
                   {/* 1-2 line Reason */}
                   <p className="text-xs text-muted-foreground/90 line-clamp-2 leading-relaxed">
-                    {item.justification}
+                    {plainCloudCopy(item.justification)}
                   </p>
                 </div>
 
@@ -1771,10 +1813,10 @@ export function AiRecommendationsView() {
                       size="sm"
                       onClick={() => handleCopyCommand(item.remediation_command || '', item.resource_id)}
                       className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground px-2"
-                      title="Copy CLI command"
+                      title="Copy suggested command"
                     >
                       {copiedId === item.resource_id ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
-                      <span>{copiedId === item.resource_id ? 'Copied' : 'Copy CLI'}</span>
+                      <span>{copiedId === item.resource_id ? 'Copied' : 'Copy command'}</span>
                     </Button>
                   )}
 
@@ -1785,7 +1827,7 @@ export function AiRecommendationsView() {
                     className="h-8 text-xs gap-1 flex-1 font-semibold hover:border-primary/50"
                   >
                     <Sparkles size={12} className="text-amber-400" />
-                    <span>View Steps</span>
+                    <span>View steps</span>
                   </Button>
 
                   <Button

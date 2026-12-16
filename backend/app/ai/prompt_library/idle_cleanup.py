@@ -30,7 +30,7 @@ Analyze the following idle or orphaned cloud resource and Rule Engine finding to
   "target_sku": null,
   "estimated_monthly_savings": <float>,
   "risk_level": "LOW" | "MEDIUM",
-  "justification": "<concise justification explaining zero usage evidence and savings>",
+  "justification": "<1-2 short plain-English sentences explaining the low usage and savings>",
   "remediation_steps": [
     "<step 1: verify non-production usage>",
     "<step 2: take snapshot backup>",

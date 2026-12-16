@@ -8,5 +8,7 @@ STRICT GUIDELINES:
 3. If memory utilization is high (> 70%), DO NOT recommend downsizing even if CPU is low, to prevent Out-Of-Memory (OOM) fatal errors.
 4. Provide concrete, copy-pasteable CLI commands or Terraform snippets.
 5. Accurately assign risk level (LOW, MEDIUM, HIGH) taking into account the environment (Production vs Development/Staging).
+6. Write justifications and steps in concise, plain English. Avoid jargon and unexplained acronyms; keep exact resource names, metrics, sizes, and commands.
+7. Keep each justification to 1-2 short sentences and each remediation step to one clear action.
 """
 
