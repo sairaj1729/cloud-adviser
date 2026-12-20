@@ -4,6 +4,7 @@ covering all 18 FinOps rules (compute_instance, block_storage/storage_volume, da
 Writes directly to synthetic data/updated/{aws,azure,gcp}_synthetic.json.
 """
 
+import argparse
 import json
 import math
 import os
@@ -409,16 +410,23 @@ def generate_gcp(rng: random.Random) -> Dict[str, Any]:
 
 
 def main():
-    os.makedirs(OUT_DIR, exist_ok=True)
-    rng = random.Random(42)
+    parser = argparse.ArgumentParser(description="Generate multi-cloud synthetic/testing JSON datasets.")
+    parser.add_argument("--out-dir", default=OUT_DIR, help="Output directory")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parser.add_argument("--suffix", default="synthetic", help="Filename suffix (e.g. synthetic -> aws_synthetic.json)")
+    args = parser.parse_args()
 
-    for fname, fn in [
-        ("aws_synthetic.json", generate_aws),
-        ("azure_synthetic.json", generate_azure),
-        ("gcp_synthetic.json", generate_gcp),
+    os.makedirs(args.out_dir, exist_ok=True)
+    rng = random.Random(args.seed)
+
+    for prov, fn in [
+        ("aws", generate_aws),
+        ("azure", generate_azure),
+        ("gcp", generate_gcp),
     ]:
+        fname = f"{prov}_{args.suffix}.json"
         data = fn(rng)
-        out_path = os.path.join(OUT_DIR, fname)
+        out_path = os.path.join(args.out_dir, fname)
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
         print(f"Wrote {out_path}")

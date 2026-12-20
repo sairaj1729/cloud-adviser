@@ -1,6 +1,6 @@
 import type { Recommendation } from './cloud';
 
-export type ApprovalStatus = 'Pending Review' | 'Approved' | 'Scheduled' | 'Snoozed' | 'Rejected';
+export type ApprovalStatus = 'Pending Review' | 'Approved' | 'Rejected';
 export type Risk = 'Low' | 'Medium' | 'High';
 export type AuditEvent = { at: string; actor: string; text: string };
 
@@ -8,7 +8,9 @@ export type ReviewMeta = {
   risk: Risk;
   downtime: string;
   rollback: string;
+  rule: string;
   mlSignal: string;
+  rankScore: number;
   signoff: string;
 };
 
@@ -17,19 +19,17 @@ export function reviewMeta(r: Recommendation): ReviewMeta {
   const risk: Risk = r.priority === 'High' && r.savings > 800 ? 'Medium' : r.confidence >= 90 ? 'Low' : r.priority === 'Low' ? 'Low' : 'Medium';
   return {
     risk,
-    downtime: risk === 'Low' ? 'No downtime expected' : 'A brief restart (about 5 minutes) may be needed',
-    rollback: risk === 'Low' ? 'A backup is made before any change' : 'You can restore the previous settings with one click',
-    mlSignal: r.confidence >= 85 ? 'Usage is consistently lower than expected' : 'Usage differs from the expected pattern',
-    signoff: r.savings >= 1000 ? 'Finance team review needed' : '',
+    downtime: risk === 'Low' ? 'No downtime expected' : 'Short restart (about 5 minutes) may be required',
+    rollback: risk === 'Low' ? 'Snapshot taken automatically before any change' : 'Previous configuration kept for one-click rollback',
+    rule: `POLICY-${r.provider.toUpperCase()}-${r.id.replace(/\D/g, '').padStart(3, '0') || '001'}`,
+    mlSignal: r.confidence >= 85 ? 'Usage consistently below forecast baseline' : 'Moderate deviation from expected usage pattern',
+    rankScore: Math.min(99, Math.round(r.confidence * 0.7 + Math.min(r.savings / 40, 30))),
+    signoff: r.savings >= 1000 ? 'Requires finance lead sign-off' : 'Self-serve approval',
   };
 }
 
-export function initialAudit(r: Recommendation): AuditEvent[] {
-  return [
-    { at: 'Oct 4, 14:20', actor: 'Savings check', text: 'Recent usage and cost data support this recommendation' },
-    { at: 'Oct 4, 14:21', actor: 'Recent usage', text: reviewMeta(r).mlSignal },
-  ];
+export function initialAudit(_r: Recommendation): AuditEvent[] {
+  return [];
 }
 
-export const rejectReasons = ['Usage changes by season', 'Company or legal rule', 'Managed by another team', 'This recommendation is incorrect'];
-export const snoozeOptions = [7, 14, 30];
+export const rejectReasons = ['Planned seasonal usage', 'Compliance or retention requirement', 'Owned by another team', 'Not accurate / false positive'];

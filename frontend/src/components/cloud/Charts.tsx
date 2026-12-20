@@ -116,3 +116,24 @@ export function UtilizationChart({cloud='AWS'}: {cloud?:Cloud}) {
     </div>
   );
 }
+
+export function CostHistoryChart({ history = [], labels = [] }: { history?: number[]; labels?: string[] }) {
+  const fallbackLabels = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const data = (history || []).map((v, i) => ({
+    month: labels?.[i] || fallbackLabels[i] || `M${i + 1}`,
+    cost: Number(v || 0),
+  }));
+  return (
+    <div className="h-[130px] w-full mt-2">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: -20 }} barSize={26}>
+          <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+          <YAxis tickFormatter={v => `$${Math.round(v)}`} tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} />
+          <Tooltip contentStyle={tipStyle} formatter={(v) => [money(Number(v)), 'Monthly cost']} cursor={{ fill: 'var(--accent)', opacity: 0.25 }} />
+          <Bar dataKey="cost" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

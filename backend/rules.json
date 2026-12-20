@@ -151,8 +151,8 @@
     },
     {
         "rule_id": "AWS-RDS-001",
-        "name": "Low CPU use on RDS",
-        "description": "This RDS database averages below 35% CPU use.",
+        "name": "Underutilized RDS Database",
+        "description": "Flags a running RDS database instance with low average CPU utilization below 35%.",
         "provider": "aws",
         "resource_type": "database",
         "required_data": [
@@ -179,7 +179,7 @@
         },
         "recommendation": {
             "type": "RIGHTSIZING_REVIEW",
-            "action_template": "Check CPU use, database connections, and workload needs before changing the database size."
+            "action_template": "Review database CPU, connections, and workload requirements before resizing."
         },
         "savings_calculation": {
             "type": "ESTIMATED_PERCENTAGE",
@@ -191,8 +191,8 @@
     },
     {
         "rule_id": "AWS-RDS-002",
-        "name": "Ongoing RDS cost",
-        "description": "This RDS database has an ongoing monthly cost.",
+        "name": "High-Cost RDS Database",
+        "description": "Flags an RDS database generating active recurring monthly spend.",
         "provider": "aws",
         "resource_type": "database",
         "required_data": [

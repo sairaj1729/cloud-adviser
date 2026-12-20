@@ -1,5 +1,5 @@
 from typing import Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 class ResourceNormalizer:
 
@@ -39,5 +39,5 @@ class ResourceNormalizer:
                 "monthly": float(cost.get("monthly", 0.0)),
                 "currency": cost.get("currency", "USD")
             },
-            "last_synced_at": datetime.utcnow()
+            "last_synced_at": datetime.now(timezone.utc)
         }

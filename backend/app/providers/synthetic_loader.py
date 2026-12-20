@@ -3,13 +3,22 @@ import os
 from typing import Any, Dict, Optional
 
 BASE_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", "latest data")
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", "updated")
+)
+BANKING_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "synthetic data", "banking")
 )
 
 PROVIDER_FILES = {
-    "aws": "aws_retail_synthetic_2026.json",
-    "azure": "azure_retail_synthetic_2026.json",
-    "gcp": "gcp_retail_synthetic_2026.json",
+    "aws": "aws_synthetic.json",
+    "azure": "azure_synthetic.json",
+    "gcp": "gcp_synthetic.json",
+}
+
+BANKING_FILES = {
+    "aws": "aws_banking.json",
+    "azure": "azure_banking.json",
+    "gcp": "gcp_banking.json",
 }
 
 
@@ -17,14 +26,20 @@ def load_synthetic_provider_snapshot(
     provider: str,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    dataset_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Load provider-shaped synthetic JSON and optionally slice daily records to [start_date, end_date]."""
     prov = provider.lower()
-    filename = PROVIDER_FILES.get(prov)
+    if dataset_id == "banking_75":
+        filename = BANKING_FILES.get(prov)
+        target_dir = BANKING_DIR
+    else:
+        filename = PROVIDER_FILES.get(prov)
+        target_dir = BASE_DIR
     if not filename:
         raise ValueError(f"No synthetic file configured for provider '{provider}'")
 
-    path = os.path.join(BASE_DIR, filename)
+    path = os.path.join(target_dir, filename)
     if not os.path.exists(path):
         raise FileNotFoundError(f"Synthetic data file not found: {path}")
 
@@ -44,12 +59,7 @@ def load_synthetic_provider_snapshot(
 
     # Filter daily_cost by date range
     daily_cost = payload.get("daily_cost", {})
-    if "records" in daily_cost:
-        daily_cost = {
-            **daily_cost,
-            "records": [r for r in daily_cost.get("records", []) if in_range(r.get("date", ""))],
-        }
-    elif prov == "aws":
+    if prov == "aws":
         results = daily_cost.get("response", {}).get("ResultsByTime", [])
         daily_cost = {
             **daily_cost,
@@ -75,18 +85,12 @@ def load_synthetic_provider_snapshot(
 
     # Filter daily_metrics by date range
     daily_metrics = payload.get("daily_metrics", {})
-    if "records" in daily_metrics:
-        daily_metrics = {
-            **daily_metrics,
-            "records": [m for m in daily_metrics.get("records", []) if in_range(m.get("timestamp", ""))],
-        }
-    else:
-        metric_rows = daily_metrics.get("data", [])
-        ts_key = "Timestamp" if prov == "aws" else "timestamp"
-        daily_metrics = {
-            **daily_metrics,
-            "data": [m for m in metric_rows if in_range(m.get(ts_key, ""))],
-        }
+    metric_rows = daily_metrics.get("data", [])
+    ts_key = "Timestamp" if prov == "aws" else "timestamp"
+    daily_metrics = {
+        **daily_metrics,
+        "data": [m for m in metric_rows if in_range(m.get(ts_key, ""))],
+    }
 
     return {
         **payload,

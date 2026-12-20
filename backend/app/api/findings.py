@@ -82,7 +82,7 @@ async def update_finding_status(
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    """Update finding status (e.g. approve, snooze, dismiss, resolve)."""
+    """Update finding status (e.g. approve, reject, dismiss, resolve)."""
     filter_q = {"user_id": current_user["id"]}
     try:
         filter_q["_id"] = ObjectId(finding_id)

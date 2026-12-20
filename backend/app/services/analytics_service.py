@@ -1,6 +1,6 @@
 import logging
 from collections import defaultdict
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.rule_engine.engine import RuleEngine
 from app.services.dataset_service import DatasetService, DATASET_REGISTRY
@@ -12,7 +12,6 @@ NAME_MAP = {
     "database": {"AWS": "Amazon RDS", "AZURE": "Azure SQL Database", "GCP": "Cloud SQL"},
     "object_storage": {"AWS": "Amazon S3", "AZURE": "Blob Storage", "GCP": "Cloud Storage"},
     "block_storage": {"AWS": "Amazon EBS", "AZURE": "Managed Disks", "GCP": "Persistent Disk"},
-    "storage_volume": {"AWS": "Amazon EBS", "AZURE": "Managed Disks", "GCP": "Persistent Disk"},
     "load_balancer": {"AWS": "Elastic Load Balancer", "AZURE": "Azure Load Balancer", "GCP": "Cloud Load Balancing"},
     "kubernetes_cluster": {"AWS": "Amazon EKS", "AZURE": "Azure Kubernetes (AKS)", "GCP": "Google Kubernetes Engine (GKE)"},
     "cdn_distribution": {"AWS": "Amazon CloudFront", "AZURE": "Azure Front Door", "GCP": "Cloud CDN"},
@@ -68,7 +67,6 @@ CATEGORY_MAP = {
     "data_warehouse": "Analytics",
     "etl_job": "Analytics",
     "block_storage": "Storage",
-    "storage_volume": "Storage",
     "object_storage": "Storage",
     "network_egress": "Networking",
     "load_balancer": "Networking",
@@ -196,23 +194,9 @@ def format_user_friendly_explanation(raw_text: str) -> str:
         if text.startswith(prefix):
             text = text[len(prefix):].strip()
             break
-    friendly_explanations = {
-        "running rds database instance with low average cpu utilization below 35%.": "This RDS database averages below 35% CPU use.",
-        "rds database generating active recurring monthly spend.": "This RDS database has an ongoing monthly cost.",
-        "review database cpu, connections, and workload requirements before resizing.": "Check CPU use, database connections, and workload needs before changing the database size.",
-    }
-    text = friendly_explanations.get(text.casefold(), text)
     if text:
         text = text[0].upper() + text[1:]
     return text or "Usage and cost telemetry indicate an optimization opportunity."
-
-def format_user_friendly_rule_name(raw_name: str) -> str:
-    friendly_names = {
-        "underutilized rds database": "Low CPU use on RDS",
-        "high-cost rds database": "Ongoing RDS cost",
-    }
-    name = str(raw_name or "").strip()
-    return friendly_names.get(name.casefold(), name)
 
 class AnalyticsService:
 
@@ -299,6 +283,14 @@ class AnalyticsService:
             logger.info(f"Generating findings from db.rules for user {target_user_id} on dataset '{active_dataset_id}'...")
             engine = RuleEngine(db)
             await engine.evaluate_all_for_user(target_user_id, dataset_id=active_dataset_id)
+            if refresh:
+                from datetime import datetime, timezone
+                now_utc = datetime.now(timezone.utc)
+                await db.resources.update_many(
+                    {"user_id": target_user_id, "dataset_id": active_dataset_id},
+                    {"$set": {"last_synced_at": now_utc}},
+                )
+                latest_sync_dt = now_utc
 
         # 4. Fetch findings directly from MongoDB findings collection
         findings_cursor = db.findings.find({
@@ -341,7 +333,7 @@ class AnalyticsService:
             cost_m = float(f.get("cost", {}).get("monthly", 0.0) or f.get("evidence", {}).get("monthly_cost", 0.0))
             ev = f.get("evidence", {})
             explanation = format_user_friendly_explanation(ev.get("explanation", ""))
-            rule_name = format_user_friendly_rule_name(ev.get("rule_name") or rule_id)
+            rule_name = ev.get("rule_name") or rule_id
             severity = f.get("severity", "medium").capitalize()
             priority = "High" if severity == "High" else "Medium"
             status = f.get("status", "open")
@@ -407,6 +399,7 @@ class AnalyticsService:
             if rec_type in ["CLEANUP_REVIEW", "STOP_REVIEW"] or "EBS" in rule_id or "DISK" in rule_id or "002" in rule_id:
                 unused_services.append({
                     "id": fid,
+                    "resource_id": res_id_val,
                     "name": rname,
                     "provider": prov,
                     "service": sname,
@@ -417,7 +410,8 @@ class AnalyticsService:
                     "status": "Potentially Unused",
                     "evidence": evidence_summary,
                     "action": action,
-                    "history": [round(cost_m * 1.05, 1), round(cost_m * 1.03, 1), round(cost_m, 1), round(cost_m, 1), round(cost_m, 1), round(cost_m, 1)]
+                    "history": [round(cost_m, 2)],
+                    "historyLabels": ["Current"]
                 })
 
         recommendations = sorted(
@@ -548,7 +542,7 @@ class AnalyticsService:
         }
 
         # 6. Real Monthly & Daily Trends aggregated from db.daily_telemetry
-        tel_match: Dict[str, Any] = {"user_id": target_user_id}
+        tel_match: Dict[str, Any] = {"user_id": target_user_id, "dataset_id": active_dataset_id}
         if start_date or end_date:
             date_filter: Dict[str, Any] = {}
             if start_date:
@@ -559,12 +553,19 @@ class AnalyticsService:
 
         daily_docs = await db.daily_telemetry.find(
             tel_match,
-            {"date": 1, "provider": 1, "cost": 1, "_id": 0}
+            {"resource_id": 1, "date": 1, "provider": 1, "cost": 1, "_id": 0}
         ).sort("date", 1).to_list(length=None)
+        if not daily_docs:
+            fallback_match = {k: v for k, v in tel_match.items() if k != "dataset_id"}
+            daily_docs = await db.daily_telemetry.find(
+                fallback_match,
+                {"resource_id": 1, "date": 1, "provider": 1, "cost": 1, "_id": 0}
+            ).sort("date", 1).to_list(length=None)
 
         month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         monthly_buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0})
         daily_buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0})
+        resource_monthly_costs: Dict[str, Dict[str, float]] = defaultdict(lambda: defaultdict(float))
 
         for row in daily_docs:
             d_str = str(row.get("date", ""))[:10]
@@ -575,6 +576,25 @@ class AnalyticsService:
             c_val = float(row.get("cost", 0.0) or 0.0)
             daily_buckets[d_str][p_key] += c_val
             monthly_buckets[d_str[:7]][p_key] += c_val
+            rid = row.get("resource_id")
+            if rid:
+                resource_monthly_costs[rid][d_str[:7]] += c_val
+
+        # Populate real per-resource 6-month cost history for unused_services
+        for u in unused_services:
+            rid = u.get("resource_id")
+            rm_map = resource_monthly_costs.get(rid, {}) if rid else {}
+            if rm_map:
+                recent_yms = sorted(rm_map.keys())[-6:]
+                u["history"] = [round(rm_map[ym], 2) for ym in recent_yms]
+                labels = []
+                for ym in recent_yms:
+                    try:
+                        m_idx = int(ym.split("-")[1]) - 1
+                        labels.append(month_names[m_idx] if 0 <= m_idx < 12 else ym)
+                    except Exception:
+                        labels.append(ym)
+                u["historyLabels"] = labels
 
         trend = []
         for ym in sorted(monthly_buckets.keys()):
@@ -663,11 +683,12 @@ class AnalyticsService:
         anomalies_sorted = sorted(anomalies_map.values(), key=lambda x: x["spikeMultiplier"], reverse=True)
 
         from datetime import datetime, timezone
-        last_synced_iso = (
-            latest_sync_dt.isoformat()
-            if latest_sync_dt is not None
-            else datetime.now(timezone.utc).isoformat()
-        )
+        if latest_sync_dt is not None:
+            if latest_sync_dt.tzinfo is None:
+                latest_sync_dt = latest_sync_dt.replace(tzinfo=timezone.utc)
+            last_synced_iso = latest_sync_dt.isoformat()
+        else:
+            last_synced_iso = datetime.now(timezone.utc).isoformat()
 
         executive_summary = {
             "totalMonthlySpend": round(total_fleet_spend, 2),
@@ -694,7 +715,7 @@ class AnalyticsService:
                 "name": spec.get("name"),
                 "domain": spec.get("domain"),
                 "tagline": f"{len(items):,} Multi-Cloud Resources · {len(findings)} Live DB Findings",
-                "synthetic": True,
+                "synthetic": False,
                 "item_count": len(items)
             },
             "providerMeta": provider_meta,

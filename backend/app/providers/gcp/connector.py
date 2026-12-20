@@ -29,11 +29,20 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-from google.cloud import bigquery
-from google.cloud import compute_v1
-from google.cloud import monitoring_v3
-from google.cloud import storage
-from google.cloud import container_v1
+try:
+    from google.cloud import bigquery
+    from google.cloud import compute_v1
+    from google.cloud import monitoring_v3
+    from google.cloud import storage
+    from google.cloud import container_v1
+    _GCP_SDK_IMPORT_ERROR: Optional[Exception] = None
+except ImportError as exc:
+    bigquery = None  # type: ignore[assignment]
+    compute_v1 = None  # type: ignore[assignment]
+    monitoring_v3 = None  # type: ignore[assignment]
+    storage = None  # type: ignore[assignment]
+    container_v1 = None  # type: ignore[assignment]
+    _GCP_SDK_IMPORT_ERROR = exc
 
 from app.providers.base import CloudProviderConnector
 
@@ -157,6 +166,10 @@ class GCPConnector(CloudProviderConnector):
             return None
 
     def _init_clients(self):
+        if _GCP_SDK_IMPORT_ERROR is not None:
+            raise RuntimeError(
+                f"Live GCP SDK clients are unavailable in this environment: {_GCP_SDK_IMPORT_ERROR}"
+            )
         credentials = self._get_credentials()
         if not credentials:
             return

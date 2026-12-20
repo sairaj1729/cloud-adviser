@@ -6,19 +6,28 @@ from typing import Dict, Any, List, Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.rule_engine.engine import RuleEngine
 from app.providers.synthetic_loader import load_synthetic_provider_snapshot
-from app.normalization.pipeline import extract_raw_inventory, ingest_and_normalize_snapshot
+from app.normalization.pipeline import ingest_and_normalize_snapshot
 
 logger = logging.getLogger(__name__)
 
 DATASET_REGISTRY = {
     "retail_2900": {
         "id": "retail_2900",
-        "name": "OmniMart Retail",
-        "domain": "Retail",
-        "description": "300 retail resources across AWS, Azure, and GCP with daily cost and usage data for 2026.",
-        "file": "latest data",
+        "name": "Multi-Cloud Environment",
+        "domain": "Cloud Operations",
+        "description": "300 Multi-Cloud Resources across AWS, Azure, and GCP (365-day spiky daily cost & usage)",
+        "file": "updated",
         "item_count": 300,
         "icon": "Store"
+    },
+    "banking_75": {
+        "id": "banking_75",
+        "name": "Enterprise Banking",
+        "domain": "Banking & Payments",
+        "description": "75 Banking Resources across AWS, Azure, and GCP (PCI-DSS / Core Banking)",
+        "file": "banking",
+        "item_count": 75,
+        "icon": "Landmark"
     }
 }
 
@@ -73,13 +82,13 @@ class DatasetService:
         spec = DATASET_REGISTRY[dataset_id]
         now = datetime.now(timezone.utc)
 
-        # 1. Ensure every provider in the synthetic source files is seeded.
+        # 1. Check if resources are already seeded in MongoDB
         existing_res_count = await db.resources.count_documents({"dataset_id": dataset_id})
-        seeded_any = False
-        if existing_res_count != spec["item_count"]:
-            logger.info(f"Seeding dataset '{dataset_id}' from synthetic data/latest data/* via Bronze->Silver pipeline...")
+        if existing_res_count == 0:
+            logger.info(f"Seeding dataset '{dataset_id}' from synthetic data/updated/* via Bronze->Silver pipeline...")
 
             providers = ["aws", "azure", "gcp"]
+            acc_ids: Dict[str, str] = {}
             acc_identifiers = {
                 "aws": "synthetic-aws-account",
                 "azure": "synthetic-sub",
@@ -92,15 +101,6 @@ class DatasetService:
             }
 
             for prov in providers:
-                raw_payload = load_synthetic_provider_snapshot(prov)
-                expected_count = len(extract_raw_inventory(prov, raw_payload))
-                provider_res_count = await db.resources.count_documents({
-                    "dataset_id": dataset_id,
-                    "provider": prov,
-                })
-                if provider_res_count == expected_count:
-                    continue
-
                 acc_doc = await db.cloud_accounts.find_one({"user_id": user_id, "provider": prov})
                 if not acc_doc:
                     new_acc = {
@@ -118,26 +118,36 @@ class DatasetService:
                         "updated_at": now,
                     }
                     res = await db.cloud_accounts.insert_one(new_acc)
-                    cloud_account_id = str(res.inserted_id)
+                    acc_ids[prov] = str(res.inserted_id)
                 else:
-                    cloud_account_id = str(acc_doc["_id"])
+                    acc_ids[prov] = str(acc_doc["_id"])
 
+                raw_payload = load_synthetic_provider_snapshot(prov, dataset_id=dataset_id)
                 await ingest_and_normalize_snapshot(
                     db=db,
                     payload=raw_payload,
                     user_id=user_id,
-                    cloud_account_id=cloud_account_id,
+                    cloud_account_id=acc_ids[prov],
                     account_id=acc_identifiers[prov],
                     dataset_id=dataset_id,
                 )
-                seeded_any = True
+
+            # Tag normalized resources & daily telemetry with dataset_id
+            await db.resources.update_many(
+                {"user_id": user_id, "dataset_id": {"$exists": False}},
+                {"$set": {"dataset_id": dataset_id}},
+            )
+            await db.daily_telemetry.update_many(
+                {"user_id": user_id, "dataset_id": {"$exists": False}},
+                {"$set": {"dataset_id": dataset_id}},
+            )
 
             total_res = await db.resources.count_documents({"dataset_id": dataset_id})
             logger.info(f"Normalized {total_res} resources for dataset '{dataset_id}'.")
 
         # 2. Check if findings are already generated in db.findings
         existing_findings_count = await db.findings.count_documents({"dataset_id": dataset_id})
-        if seeded_any or existing_findings_count == 0:
+        if existing_findings_count == 0:
             logger.info(f"Evaluating Rule Engine for dataset '{dataset_id}'...")
             engine = RuleEngine(db)
             await engine.evaluate_all_for_user(user_id, dataset_id=dataset_id)

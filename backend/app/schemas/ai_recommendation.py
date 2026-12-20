@@ -24,7 +24,7 @@ class AIRecommendationResponse(BaseModel):
     remediation_command: Optional[str] = Field(None, description="CLI command or Terraform snippet")
     llm_provider_used: str = "gemini"
     llm_model_used: str = "gemini-1.5-flash"
-    status: str = "PENDING_APPROVAL"  # PENDING_APPROVAL, APPROVED, REJECTED, EXECUTED
+    status: str = "PENDING_APPROVAL"  # PENDING_APPROVAL, APPROVED, REJECTED
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class AIBatchRecommendationResponse(BaseModel):

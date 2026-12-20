@@ -259,7 +259,7 @@ export type AIRecommendationData = {
   remediation_command?: string | null;
   llm_provider_used: string;
   llm_model_used: string;
-  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'EXECUTED' | string;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | string;
   created_at: string;
 };
 

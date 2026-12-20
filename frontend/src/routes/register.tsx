@@ -56,12 +56,19 @@ function Register() {
       </div>
       <div className="login-layout">
         <div className="login-story">
+          <div className="eyebrow">
+            <span className="eyebrow-line" /> CLOUD INTELLIGENCE
+          </div>
           <h1>
             Clarity across
             <br />
             every cloud.
           </h1>
-          <p>See cloud costs and find savings.</p>
+          <p>
+            Understand cloud spend. Detect waste.
+            <br />
+            Optimize with confidence.
+          </p>
           <div className="login-graphic" aria-hidden="true">
             <div className="graphic-line line-one" />
             <div className="graphic-line line-two" />
@@ -78,6 +85,7 @@ function Register() {
               <UserPlus size={22} />
             </span>
             <h2>Create your account</h2>
+            <p>Set up your workspace in less than a minute.</p>
           </div>
           <form onSubmit={handleSubmit}>
             <label>
@@ -156,7 +164,7 @@ function Register() {
         </div>
       </div>
       <footer className="login-footer">
-        © 2026 Cloud Advisor
+        © 2026 Cloud Advisor <span>Cloud clarity, without the complexity.</span>
       </footer>
     </main>
   );

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Activity, Bell, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Cloud, Database, Gauge, LayoutDashboard, Lightbulb, Menu, MoreHorizontal, RefreshCw, Search, ShieldCheck, ShoppingBag, Sparkles, Store, UserRound, Wallet, X } from 'lucide-react';
+import { Activity, Bell, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Cloud, Database, Gauge, Landmark, LayoutDashboard, Lightbulb, Menu, MoreHorizontal, RefreshCw, Search, ShieldCheck, ShoppingBag, Sparkles, Store, UserRound, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -42,13 +42,23 @@ export function useCloudApp() { const value = useContext(AppContext); if (!value
 
 const links = [
   {label:'Dashboard', to:'/', icon:LayoutDashboard},
-  {label:'Costs', to:'/cost-usage', icon:Wallet},
-  {label:'Low utilization', to:'/unused-services', icon:Search},
-  {label:'Resource usage', to:'/low-utilization', icon:Gauge},
+  {label:'Cost Usage', to:'/cost-usage', icon:Wallet},
+  {label:'Unused Services', to:'/unused-services', icon:Search},
+  {label:'Utilization', to:'/low-utilization', icon:Gauge},
   {label:'Recommendations', to:'/recommendations', icon:Lightbulb},
-  {label:'AI recommendations', to:'/ai-recommendations', icon:Sparkles},
+  {label:'AI Recommendations', to:'/ai-recommendations', icon:Sparkles},
   {label:'Account', to:'/account', icon:UserRound},
 ] as const;
+
+const pageDescriptions: Record<string,string> = {
+  '/':'Your cloud spend, in focus.',
+  '/cost-usage':'Explore where your cloud budget goes.',
+  '/unused-services':'Spot services that may no longer be needed.',
+  '/low-utilization':'Monitor CPU & memory utilization across all usage levels.',
+  '/recommendations':'Clear next steps to reduce cloud spend.',
+  '/ai-recommendations':'AI-powered rightsizing, instance changes, and ready-to-run CLI commands.',
+  '/account':'Your workspace and cloud connections.'
+};
 
 function Brand({compact=false}: {compact?:boolean}) {
   return (
@@ -108,6 +118,7 @@ function DatasetSelector({
   const renderIcon = (iconName: string) => {
     switch (iconName) {
       case 'Building2': return <Building2 size={14} className="text-primary shrink-0" />;
+      case 'Landmark': return <Landmark size={14} className="text-primary shrink-0" />;
       case 'ShoppingBag': return <ShoppingBag size={14} className="text-primary shrink-0" />;
       case 'Store': return <Store size={14} className="text-primary shrink-0" />;
       default: return <Database size={14} className="text-primary shrink-0" />;
@@ -120,7 +131,7 @@ function DatasetSelector({
         <Button
           variant="outline"
           className="h-9 gap-2 border-border bg-card px-2.5 sm:px-3 text-xs sm:text-sm font-medium hover:bg-accent/40"
-          title="Choose dataset"
+          title="Switch cloud environment"
         >
           {isSwitching ? (
             <RefreshCw size={14} className="animate-spin text-primary shrink-0" />
@@ -131,7 +142,7 @@ function DatasetSelector({
             {isSwitching ? 'Loading...' : activeDataset.name}
           </span>
           <span className="hidden lg:inline text-[11px] text-muted-foreground font-normal bg-secondary px-1.5 py-0.5 rounded border border-border">
-            {activeDataset.item_count ? `${activeDataset.item_count.toLocaleString()} resources` : '10,000 resources'}
+            {activeDataset.item_count ? `${activeDataset.item_count.toLocaleString()} assets` : '10,000 assets'}
           </span>
           <ChevronDown size={14} className="text-muted-foreground shrink-0" />
         </Button>
@@ -139,8 +150,12 @@ function DatasetSelector({
       <DropdownMenuContent align="end" className="w-80 p-2">
         <DropdownMenuLabel className="px-2 py-1.5">
           <div className="font-semibold text-xs text-foreground flex items-center justify-between">
-            <span>Datasets</span>
+            <span>Enterprise Cloud Scopes</span>
+            <span className="text-[10px] font-normal text-muted-foreground uppercase tracking-wider bg-secondary px-1.5 py-0.5 rounded">Active</span>
           </div>
+          <p className="text-[11px] font-normal text-muted-foreground mt-1">
+            Switch between cloud environments to analyze resources, usage, and cost savings.
+          </p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {datasets.map((d) => {
@@ -163,8 +178,13 @@ function DatasetSelector({
                   {isSelected && <Check size={14} className="text-primary shrink-0 ml-1" />}
                 </div>
                 <div className="text-[11px] text-muted-foreground truncate mt-0.5">
-                  {d.item_count?.toLocaleString()} resources
+                  {d.domain} · {d.item_count?.toLocaleString()} items
                 </div>
+                {d.description && (
+                  <div className="text-[10px] text-muted-foreground/80 line-clamp-1 mt-0.5">
+                    {d.description}
+                  </div>
+                )}
               </div>
             </DropdownMenuItem>
           );
@@ -297,8 +317,8 @@ export function AppShell({children}: {children:ReactNode}) {
         setLastSynced('Just now');
         const targetMeta = datasetsList.find(d => d.id === datasetId);
         const name = targetMeta?.name || datasetId;
-        const count = targetMeta?.item_count ? `${targetMeta.item_count.toLocaleString()} resources` : '';
-        setNotice(`Switched to ${name}${count ? ` · ${count}` : ''}.`);
+        const count = targetMeta?.item_count ? `${targetMeta.item_count.toLocaleString()} assets` : '';
+        setNotice(`Switched to ${name} (${count}) · Insights updated.`);
       }
       const refreshedList = await apiListDatasets().catch(() => null);
       if (refreshedList?.length) {
@@ -306,7 +326,7 @@ export function AppShell({children}: {children:ReactNode}) {
       }
     } catch (err: any) {
       console.error('Failed to switch dataset:', err);
-      setNotice(`Couldn't switch dataset: ${err.message || 'Please try again.'}`);
+      setNotice(`Failed to switch dataset: ${err.message || 'Error'}`);
     } finally {
       setIsLoading(false);
     }
@@ -331,7 +351,7 @@ export function AppShell({children}: {children:ReactNode}) {
   const logout = () => {
     apiLogout();
     setUser(null);
-    setNotice('You’re signed out.');
+    setNotice('Signed out successfully.');
   };
 
   useEffect(()=>{
@@ -379,14 +399,24 @@ export function AppShell({children}: {children:ReactNode}) {
   const initials = user ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : 'JD';
 
   const pageTitles: Record<string, string> = {
-    '/': 'Dashboard',
-    '/cost-usage': `${cloud} costs`,
-    '/unused-services': `${cloud} services to review`,
-    '/low-utilization': `${cloud} resource usage`,
-    '/recommendations': `${cloud} recommendations`,
-    '/ai-recommendations': `${cloud} AI recommendations`,
+    '/': 'Executive Dashboard',
+    '/cost-usage': `${cloud} Cost Usage`,
+    '/unused-services': `${cloud} Unused Services`,
+    '/low-utilization': `${cloud} Utilization`,
+    '/recommendations': `${cloud} Recommendations`,
+    '/ai-recommendations': `${cloud} AI Recommendations`,
     '/account': 'Account Settings',
   };
+  const activeDescriptions: Record<string, string> = {
+    '/': `Multi-cloud spend, savings opportunity, and top insights across AWS, Azure, and GCP.`,
+    '/cost-usage': `Explore where your ${cloud} budget goes.`,
+    '/unused-services': `Spot ${cloud} services that may no longer be needed.`,
+    '/low-utilization': `Monitor ${cloud} CPU & memory utilization across all usage levels.`,
+    '/recommendations': `Clear next steps to reduce ${cloud} spend.`,
+    '/ai-recommendations': `AI-powered rightsizing, instance changes, and ready-to-run CLI commands.`,
+    '/account': 'Your workspace and cloud connections.'
+  };
+
   return (
     <AppContext.Provider value={{
       cloud, setCloud, sync, syncing, isLoading, isFetching,
@@ -441,6 +471,12 @@ export function AppShell({children}: {children:ReactNode}) {
                 <Button size="icon" variant="ghost" className="md:hidden" aria-label="Open menu" onClick={()=>setMobileOpen(true)}>
                   <Menu size={20}/>
                 </Button>
+                <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Workspace</span>
+                  <ChevronRight size={13}/>
+                  <span className="text-foreground font-medium">{active}</span>
+                </div>
+                <span className="sm:hidden text-sm font-semibold truncate">{active}</span>
               </div>
               <div className="flex items-center gap-2">
                 <DatasetSelector
@@ -492,14 +528,18 @@ export function AppShell({children}: {children:ReactNode}) {
             <main className="main-content">
               <div className="page-heading">
                 <div>
+                  <div className="eyebrow">
+                    <span className="eyebrow-line"/> CLOUD INTELLIGENCE <span className="eyebrow-line"/>
+                  </div>
                   <h1>{pageTitles[path] ?? active}</h1>
+                  <p>{activeDescriptions[path] ?? pageDescriptions[path]}</p>
                 </div>
                 <div className="heading-actions">
                   <div className="sync-caption">
                     <span className={cn("h-1.5 w-1.5 rounded-full", isFetching ? "bg-primary animate-ping" : isLiveBackend ? "bg-success" : "bg-primary")}/>
-                    {isFetching ? "Updating..." : (dataset.scenario?.name || 'All clouds')}
-                    {!isFetching && <span className="mx-1 text-border">·</span>}
-                    {!isFetching && `Updated ${lastSynced}`}
+                    {isFetching ? "Loading..." : (dataset.scenario?.name || 'Multi-Cloud')}
+                    <span className="mx-1 text-border">·</span>
+                    {isFetching ? "Syncing..." : `Last synced ${lastSynced}`}
                   </div>
                   <Button variant="outline" size="icon" aria-label="Refresh data" title="Refresh data" onClick={sync} disabled={isFetching} className="border-border bg-card">
                     <RefreshCw size={15} className={isFetching?'animate-spin text-primary':''}/>
@@ -509,6 +549,7 @@ export function AppShell({children}: {children:ReactNode}) {
               {children}
               <footer className="page-footer">
                 <span>© 2026 Cloud Advisor</span>
+                <span>Clarity across every cloud.</span>
               </footer>
             </main>
           </div>
