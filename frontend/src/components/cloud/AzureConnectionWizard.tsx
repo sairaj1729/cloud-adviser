@@ -379,7 +379,7 @@ export function AzureConnectionWizard({
               {formErrors.subscriptionId ? (
                 <p className="text-[10px] text-destructive">{formErrors.subscriptionId}</p>
               ) : (
-                <p className="text-[10px] text-muted-foreground">Target subscription to discover resources & evaluate cost rules.</p>
+                <p className="text-[10px] text-muted-foreground">Target subscription to discover resources and analyze cloud spend.</p>
               )}
             </div>
 

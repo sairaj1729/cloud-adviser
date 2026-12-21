@@ -27,25 +27,25 @@ class LLMProviderFactory:
         """
         providers: List[BaseLLMProvider] = []
 
-        # 1. OpenRouter (Multi-model access including google/gemini-2.5-flash)
-        openrouter_key = os.getenv("OPENROUTER_API_KEY") or settings.OPENROUTER_API_KEY
-        if openrouter_key:
-            model = os.getenv("OPENROUTER_MODEL") or settings.OPENROUTER_MODEL or "google/gemini-2.5-flash"
-            base_url = os.getenv("OPENROUTER_BASE_URL") or settings.OPENROUTER_BASE_URL
-            providers.append(OpenRouterProvider(model_name=model, api_key=openrouter_key, base_url=base_url))
-
-        # 2. Groq (High-speed LPU inference)
+        # 1. Groq (High-speed LPU inference)
         groq_key = os.getenv("GROQ_API_KEY") or settings.GROQ_API_KEY
         if groq_key:
             model = os.getenv("GROQ_MODEL") or settings.GROQ_MODEL or "qwen/qwen3.8-27b"
             base_url = os.getenv("GROQ_BASE_URL") or settings.GROQ_BASE_URL
             providers.append(GroqProvider(model_name=model, api_key=groq_key, base_url=base_url))
 
-        # 3. Google Gemini Direct API
+        # 2. Google Gemini Direct API
         gemini_key = os.getenv("GEMINI_API_KEY") or settings.GEMINI_API_KEY
         if gemini_key:
-            model = os.getenv("GEMINI_MODEL") or settings.GEMINI_MODEL or "gemini-2.5-flash"
+            model = os.getenv("GEMINI_MODEL") or settings.GEMINI_MODEL or "gemini-3.5-flash-lite"
             providers.append(GeminiProvider(model_name=model, api_key=gemini_key))
+
+        # 3. OpenRouter (Multi-model access)
+        openrouter_key = os.getenv("OPENROUTER_API_KEY") or settings.OPENROUTER_API_KEY
+        if openrouter_key:
+            model = os.getenv("OPENROUTER_MODEL") or settings.OPENROUTER_MODEL or "google/gemini-2.5-flash"
+            base_url = os.getenv("OPENROUTER_BASE_URL") or settings.OPENROUTER_BASE_URL
+            providers.append(OpenRouterProvider(model_name=model, api_key=openrouter_key, base_url=base_url))
 
         # 4. OpenAI Direct API
         openai_key = os.getenv("OPENAI_API_KEY") or settings.OPENAI_API_KEY
@@ -104,7 +104,7 @@ class LLMProviderFactory:
 
         elif resolved_provider == "gemini":
             key = os.getenv("GEMINI_API_KEY") or settings.GEMINI_API_KEY
-            model = resolved_model or os.getenv("GEMINI_MODEL") or settings.GEMINI_MODEL or "gemini-2.5-flash"
+            model = resolved_model or os.getenv("GEMINI_MODEL") or settings.GEMINI_MODEL or "gemini-3.5-flash-lite"
             if not key:
                 logger.warning("GEMINI_API_KEY is not set. Falling back to Mock.")
                 return MockLLMProvider()

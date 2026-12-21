@@ -20,7 +20,7 @@ class FindingSchema(BaseModel):
     resource_type: Optional[str] = None
     provider: str
     severity: str = "medium"
-    status: str = "open"  # open, approved, snoozed, rejected, resolved, dismissed
+    status: str = "open"  # open, approved, rejected, resolved, dismissed
     evidence: Dict[str, Any] = Field(default_factory=dict)
     recommendation: Dict[str, Any] = Field(default_factory=dict)
     savings: FindingSavingsSchema = Field(default_factory=FindingSavingsSchema)
@@ -31,5 +31,5 @@ class FindingSchema(BaseModel):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 class FindingStatusUpdateSchema(BaseModel):
-    status: str = Field(..., description="open, approved, snoozed, rejected, resolved, dismissed")
+    status: str = Field(..., description="open, approved, rejected, resolved, dismissed")
     notes: Optional[str] = None

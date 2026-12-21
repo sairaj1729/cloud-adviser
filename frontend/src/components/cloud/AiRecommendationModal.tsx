@@ -92,7 +92,7 @@ export function AiRecommendationModal({
     navigator.clipboard.writeText(command);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
-    if (onNotify) onNotify('Remediation command copied to clipboard!');
+    if (onNotify) onNotify('CLI command copied to clipboard!');
   };
 
   const handleApprove = async () => {
@@ -161,16 +161,7 @@ export function AiRecommendationModal({
       <DialogContent className="max-w-2xl sm:max-w-3xl border-border bg-card shadow-2xl p-0 overflow-hidden rounded-xl">
         {/* Glow Header */}
         <div className="relative border-b border-border bg-gradient-to-r from-primary/10 via-background to-secondary/30 p-6 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-2">
-              <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/20 text-primary border border-primary/30 shadow-sm">
-                <Sparkles size={16} className="text-primary animate-pulse" />
-              </span>
-              <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-primary">
-                AI FinOps Optimization Engine
-              </span>
-            </div>
-
+          <div className="flex flex-wrap items-center justify-end gap-3 mb-2">
             {/* Provider Switcher Selector */}
             <div className="flex items-center gap-2">
               <Select 
@@ -207,19 +198,20 @@ export function AiRecommendationModal({
 
           <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2.5">
             <span>{recommendation.title}</span>
-            <Badge variant="outline" className="text-xs uppercase font-mono px-2 py-0.5 border-border">
-              {recommendation.provider}
-            </Badge>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-2">
-            <span>Resource: <strong className="text-foreground font-mono">{recommendation.resource}</strong></span>
-            <span className="text-[10px] bg-secondary/90 text-foreground px-2 py-0.5 rounded border border-border font-semibold">
-              {getCategoryForRecommendation(aiData || recommendation)}
-            </span>
-            <span>·</span>
-            <span className="text-foreground/90 font-medium">{getServiceForRecommendation(aiData || recommendation)}</span>
-            <span>·</span>
-            <span className="font-mono text-muted-foreground">ID: {recommendation.id}</span>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(recommendation.id);
+                if (onNotify) onNotify('Resource ID copied');
+              }}
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+              title={recommendation.id}
+            >
+              <Copy size={11} />
+              <span>Copy ID</span>
+            </button>
           </DialogDescription>
         </div>
 
@@ -233,9 +225,9 @@ export function AiRecommendationModal({
                 </div>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-foreground">Analyzing Multi-Cloud Telemetry...</h4>
+                <h4 className="text-sm font-semibold text-foreground">Analyzing Cloud Usage...</h4>
                 <p className="text-xs text-muted-foreground max-w-sm mt-1">
-                  Synthesizing 30-day CPU, RAM, and IOPS metrics against the FinOps Prompt Library via LLM.
+                  Reviewing 30-day CPU, RAM, and disk metrics with the AI advisor.
                 </p>
               </div>
             </div>
@@ -332,7 +324,7 @@ export function AiRecommendationModal({
               <div className="p-4 rounded-xl border border-border bg-secondary/20 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <Info size={15} className="text-primary" />
-                  <span>Technical Justification (Ground Telemetry & Safety Buffer)</span>
+                  <span>Why This Is Recommended (Usage & Safety Margin)</span>
                 </div>
                 <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed pl-6">
                   {aiData.justification}
@@ -344,7 +336,7 @@ export function AiRecommendationModal({
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                     <Layers size={14} className="text-primary" />
-                    Recommended Implementation Sequence
+                    Recommended Steps
                   </h4>
                   <div className="grid gap-2 pl-1">
                     {aiData.remediation_steps.map((step, idx) => (
@@ -368,7 +360,7 @@ export function AiRecommendationModal({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                       <Terminal size={14} className="text-primary" />
-                      Executable Remediation CLI Command
+                      CLI Command
                     </span>
                     <Button
                       size="sm"
@@ -399,7 +391,7 @@ export function AiRecommendationModal({
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-[11px] text-muted-foreground font-mono">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-ping" />
-                  Synthesized via: <strong className="text-foreground">{aiData.llm_provider_used}</strong> ({aiData.llm_model_used})
+                  Generated by: <strong className="text-foreground">{aiData.llm_provider_used}</strong> ({aiData.llm_model_used})
                 </span>
                 <span>
                   Analyzed at: {new Date(aiData.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

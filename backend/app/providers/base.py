@@ -27,3 +27,9 @@ class CloudProviderConnector(ABC):
     async def get_recommendations() -> List[Dict[str, Any]]:
         """Fetch cloud-provider native recommendations where available."""
         pass
+
+    async def fetch_raw_snapshot(
+        self, start_date: str | None = None, end_date: str | None = None
+    ) -> Dict[str, Any]:
+        """Fetch bulk provider-shaped inventory, daily_cost, and daily_metrics for a date range."""
+        raise NotImplementedError("fetch_raw_snapshot is not implemented for this connector")

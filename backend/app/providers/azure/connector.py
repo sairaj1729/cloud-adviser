@@ -44,6 +44,7 @@ class AzureConnector(CloudProviderConnector):
         self.subscription_id = str(s).strip()
         self.client_id = str(c).strip()
         self.client_secret = str(sec).strip()
+        self.use_synthetic = bool(kwargs.get("use_synthetic", False))
         self._credential = None
         self._is_verified: Optional[bool] = None
         self._clients: List[Any] = []
@@ -73,6 +74,9 @@ class AzureConnector(CloudProviderConnector):
         return await asyncio.to_thread(self._verify_connection_sync)
 
     def _verify_connection_sync(self) -> bool:
+        if self.use_synthetic:
+            self._is_verified = True
+            return True
         if not self.tenant_id or not self.client_id or not self.client_secret:
             logger.warning("Azure credentials incomplete: tenant_id, client_id, or client_secret is missing.")
             self._is_verified = False
@@ -430,6 +434,79 @@ class AzureConnector(CloudProviderConnector):
     async def get_recommendations(self) -> List[Dict[str, Any]]:
         """Native recommendations handled in central RuleEngine."""
         return []
+
+    async def fetch_raw_snapshot(
+        self, start_date: Optional[str] = None, end_date: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Fetch bulk Azure ARM inventory, Cost Management daily rows, and Monitor metrics."""
+        if self.use_synthetic:
+            from app.providers.synthetic_loader import load_synthetic_provider_snapshot
+            return load_synthetic_provider_snapshot("azure", start_date=start_date, end_date=end_date)
+
+        end_dt = datetime.utcnow().date()
+        start_dt = end_dt - timedelta(days=30)
+        s_date = start_date or start_dt.isoformat()
+        e_date = end_date or end_dt.isoformat()
+
+        resources = await self.get_resources()
+        arm_values = []
+        daily_cost_rows = []
+        daily_metric_rows = []
+        for res in resources:
+            res_id = res.get("resource_id")
+            if not res_id:
+                continue
+            cfg = res.get("configuration", {})
+            arm_values.append({
+                "id": res_id,
+                "name": res.get("name", res_id),
+                "type": res.get("resource_type", "Microsoft.Compute/virtualMachines"),
+                "location": res.get("region", "centralindia"),
+                "tags": res.get("tags", {}),
+                "properties": {
+                    "hardwareProfile": {"vmSize": cfg.get("vm_size", "Standard_B2s")},
+                    "provisioningState": "Succeeded",
+                    "powerState": cfg.get("power_state", "VM running"),
+                },
+            })
+            m = await self.get_metrics(res_id)
+            daily_metric_rows.append({
+                "resourceId": res_id,
+                "timestamp": f"{e_date}T12:00:00Z",
+                "cpu_percent": m.get("cpu_average", 0.0),
+                "memory_percent": m.get("memory_average", 0.0),
+                "network_in_mb": m.get("network_in_mb", 0.0),
+                "network_out_mb": m.get("network_out_mb", 0.0),
+                "disk_read_ops": m.get("disk_read_ops", 0.0),
+                "disk_write_ops": m.get("disk_write_ops", 0.0),
+            })
+            c = await self.get_costs(res_id)
+            daily_cost_rows.append({
+                "date": e_date,
+                "resourceId": res_id,
+                "resourceName": res.get("name", res_id),
+                "cost": round(float(c.get("monthly", 0.0)) / 30.0, 4),
+                "currency": c.get("currency", "USD"),
+            })
+
+        return {
+            "provider": "azure",
+            "synthetic": False,
+            "period": {"start": s_date, "end": e_date},
+            "resource_inventory": {
+                "api": "Azure Resource Manager Resources List",
+                "response": {"value": arm_values},
+            },
+            "daily_cost": {
+                "api": "Azure Cost Management Query",
+                "columns": ["date", "resourceId", "resourceName", "cost", "currency"],
+                "rows": daily_cost_rows,
+            },
+            "daily_metrics": {
+                "api": "Azure Monitor Metrics",
+                "data": daily_metric_rows,
+            },
+        }
 
     def close(self) -> None:
         """Close Azure credential and SDK client sessions."""

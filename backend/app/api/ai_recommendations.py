@@ -115,11 +115,11 @@ async def get_ai_recommendation(
 async def update_recommendation_status(
     resource_id: Optional[str] = None,
     target_resource_id: Optional[str] = Query(None, alias="resource_id"),
-    new_status: str = Query(..., pattern="^(APPROVED|REJECTED|EXECUTED|PENDING_APPROVAL)$"),
+    new_status: str = Query(..., pattern="^(APPROVED|REJECTED|PENDING_APPROVAL)$"),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
-    Approve, reject, or mark as executed an AI recommendation.
+    Approve or reject an AI recommendation.
     """
     final_res_id = target_resource_id or resource_id
     if not final_res_id:

@@ -1,6 +1,6 @@
 import type { Recommendation } from './cloud';
 
-export type ApprovalStatus = 'Pending Review' | 'Approved' | 'Scheduled' | 'Snoozed' | 'Rejected';
+export type ApprovalStatus = 'Pending Review' | 'Approved' | 'Rejected';
 export type Risk = 'Low' | 'Medium' | 'High';
 export type AuditEvent = { at: string; actor: string; text: string };
 
@@ -28,13 +28,8 @@ export function reviewMeta(r: Recommendation): ReviewMeta {
   };
 }
 
-export function initialAudit(r: Recommendation): AuditEvent[] {
-  return [
-    { at: 'Oct 4, 14:20', actor: 'Policy check', text: `Flagged by ${reviewMeta(r).rule}` },
-    { at: 'Oct 4, 14:21', actor: 'Usage model', text: reviewMeta(r).mlSignal },
-    { at: 'Oct 4, 14:22', actor: 'Recommendation ranking', text: `Ranked ${reviewMeta(r).rankScore}/100 · ${r.confidence}% confidence` },
-  ];
+export function initialAudit(_r: Recommendation): AuditEvent[] {
+  return [];
 }
 
 export const rejectReasons = ['Planned seasonal usage', 'Compliance or retention requirement', 'Owned by another team', 'Not accurate / false positive'];
-export const snoozeOptions = [7, 14, 30];

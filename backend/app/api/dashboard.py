@@ -43,19 +43,29 @@ async def switch_dataset(
 async def get_dashboard_analytics(
     refresh: bool = Query(True, description="Re-evaluate active rules from db.rules and persist findings in db.findings"),
     dataset: Optional[str] = Query(None, description="Dataset identifier (retail_2900)"),
+    start_date: Optional[str] = Query(None, description="Optional start date (YYYY-MM-DD) for daily/monthly trends"),
+    end_date: Optional[str] = Query(None, description="Optional end date (YYYY-MM-DD) for daily/monthly trends"),
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
-    Returns full multi-cloud dataset & analytics generated directly from MongoDB resources & findings:
+    Returns full multi-cloud dataset & analytics generated directly from MongoDB resources, daily_telemetry & findings:
     - providerMeta (AWS, Azure, GCP spend, service counts, averages)
     - services (top services with monthly trends & percentage shares)
     - unused (potentially unused services requiring review)
     - resources (low-utilization resources with rightsizing opportunities)
     - recommendations (prioritized optimization opportunities with evidence)
-    - trend (12-month spend curves)
+    - trend (real monthly spend curves aggregated from daily_telemetry)
+    - dailyTrend (daily spend points aggregated from daily_telemetry)
     """
-    return await AnalyticsService.get_dashboard_analytics(db, current_user["id"], refresh=refresh, dataset_id=dataset)
+    return await AnalyticsService.get_dashboard_analytics(
+        db,
+        current_user["id"],
+        refresh=refresh,
+        dataset_id=dataset,
+        start_date=start_date,
+        end_date=end_date,
+    )
 
 @router.post("/refresh", response_model=Dict[str, Any])
 async def refresh_dashboard_analytics(

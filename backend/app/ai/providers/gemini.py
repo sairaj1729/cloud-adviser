@@ -12,8 +12,8 @@ class GeminiProvider(BaseLLMProvider):
     Google Gemini LLM Provider using direct REST API.
     Supports native JSON output schema.
     """
-    def __init__(self, model_name: str = "gemini-2.5-flash", api_key: Optional[str] = None, base_url: Optional[str] = None):
-        clean_model = (model_name or "gemini-2.5-flash").replace("models/", "")
+    def __init__(self, model_name: str = "gemini-3.5-flash-lite", api_key: Optional[str] = None, base_url: Optional[str] = None):
+        clean_model = (model_name or "gemini-3.5-flash-lite").replace("models/", "")
         super().__init__(model_name=clean_model, api_key=api_key, base_url=base_url)
         self.api_url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_name}:generateContent"
 

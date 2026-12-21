@@ -6,9 +6,9 @@ export const Route = createFileRoute('/ai-recommendations')({
   head: () => ({
     meta: [
       { title: 'AI Recommendations | Cloud Advisor' },
-      { name: 'description', content: 'Autonomous multi-cloud fleet rightsizing, hardware SKU optimization, and automated CLI runbooks.' },
+      { name: 'description', content: 'AI-powered rightsizing, instance optimization, and ready-to-run CLI commands.' },
       { property: 'og:title', content: 'AI Recommendations | Cloud Advisor' },
-      { property: 'og:description', content: 'Autonomous multi-cloud fleet rightsizing, hardware SKU optimization, and automated CLI runbooks.' },
+      { property: 'og:description', content: 'AI-powered rightsizing, instance optimization, and ready-to-run CLI commands.' },
       { property: 'og:type', content: 'website' },
       { name: 'twitter:card', content: 'summary_large_image' }
     ]

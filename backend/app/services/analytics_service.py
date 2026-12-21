@@ -205,7 +205,9 @@ class AnalyticsService:
         db: AsyncIOMotorDatabase,
         user_id: str,
         refresh: bool = True,
-        dataset_id: str = None
+        dataset_id: str = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Calculates dynamic analytics from MongoDB resources & findings:
@@ -281,6 +283,14 @@ class AnalyticsService:
             logger.info(f"Generating findings from db.rules for user {target_user_id} on dataset '{active_dataset_id}'...")
             engine = RuleEngine(db)
             await engine.evaluate_all_for_user(target_user_id, dataset_id=active_dataset_id)
+            if refresh:
+                from datetime import datetime, timezone
+                now_utc = datetime.now(timezone.utc)
+                await db.resources.update_many(
+                    {"user_id": target_user_id, "dataset_id": active_dataset_id},
+                    {"$set": {"last_synced_at": now_utc}},
+                )
+                latest_sync_dt = now_utc
 
         # 4. Fetch findings directly from MongoDB findings collection
         findings_cursor = db.findings.find({
@@ -389,6 +399,7 @@ class AnalyticsService:
             if rec_type in ["CLEANUP_REVIEW", "STOP_REVIEW"] or "EBS" in rule_id or "DISK" in rule_id or "002" in rule_id:
                 unused_services.append({
                     "id": fid,
+                    "resource_id": res_id_val,
                     "name": rname,
                     "provider": prov,
                     "service": sname,
@@ -399,7 +410,8 @@ class AnalyticsService:
                     "status": "Potentially Unused",
                     "evidence": evidence_summary,
                     "action": action,
-                    "history": [round(cost_m * 1.05, 1), round(cost_m * 1.03, 1), round(cost_m, 1), round(cost_m, 1), round(cost_m, 1), round(cost_m, 1)]
+                    "history": [round(cost_m, 2)],
+                    "historyLabels": ["Current"]
                 })
 
         recommendations = sorted(
@@ -529,24 +541,92 @@ class AnalyticsService:
             }
         }
 
-        # 6. Monthly trend
-        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        factors = [0.88, 0.90, 0.89, 0.92, 0.94, 0.93, 0.96, 0.95, 0.98, 0.97, 0.99, 1.0]
+        # 6. Real Monthly & Daily Trends aggregated from db.daily_telemetry
+        tel_match: Dict[str, Any] = {"user_id": target_user_id, "dataset_id": active_dataset_id}
+        if start_date or end_date:
+            date_filter: Dict[str, Any] = {}
+            if start_date:
+                date_filter["$gte"] = start_date[:10]
+            if end_date:
+                date_filter["$lte"] = end_date[:10]
+            tel_match["date"] = date_filter
+
+        daily_docs = await db.daily_telemetry.find(
+            tel_match,
+            {"resource_id": 1, "date": 1, "provider": 1, "cost": 1, "_id": 0}
+        ).sort("date", 1).to_list(length=None)
+        if not daily_docs:
+            fallback_match = {k: v for k, v in tel_match.items() if k != "dataset_id"}
+            daily_docs = await db.daily_telemetry.find(
+                fallback_match,
+                {"resource_id": 1, "date": 1, "provider": 1, "cost": 1, "_id": 0}
+            ).sort("date", 1).to_list(length=None)
+
+        month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        monthly_buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0})
+        daily_buckets: Dict[str, Dict[str, float]] = defaultdict(lambda: {"AWS": 0.0, "Azure": 0.0, "GCP": 0.0})
+        resource_monthly_costs: Dict[str, Dict[str, float]] = defaultdict(lambda: defaultdict(float))
+
+        for row in daily_docs:
+            d_str = str(row.get("date", ""))[:10]
+            if len(d_str) < 7:
+                continue
+            raw_p = str(row.get("provider", "aws")).upper()
+            p_key = "AWS" if raw_p == "AWS" else "Azure" if raw_p == "AZURE" else "GCP"
+            c_val = float(row.get("cost", 0.0) or 0.0)
+            daily_buckets[d_str][p_key] += c_val
+            monthly_buckets[d_str[:7]][p_key] += c_val
+            rid = row.get("resource_id")
+            if rid:
+                resource_monthly_costs[rid][d_str[:7]] += c_val
+
+        # Populate real per-resource 6-month cost history for unused_services
+        for u in unused_services:
+            rid = u.get("resource_id")
+            rm_map = resource_monthly_costs.get(rid, {}) if rid else {}
+            if rm_map:
+                recent_yms = sorted(rm_map.keys())[-6:]
+                u["history"] = [round(rm_map[ym], 2) for ym in recent_yms]
+                labels = []
+                for ym in recent_yms:
+                    try:
+                        m_idx = int(ym.split("-")[1]) - 1
+                        labels.append(month_names[m_idx] if 0 <= m_idx < 12 else ym)
+                    except Exception:
+                        labels.append(ym)
+                u["historyLabels"] = labels
+
         trend = []
-        for i, m in enumerate(months):
-            f = factors[i]
+        for ym in sorted(monthly_buckets.keys()):
+            try:
+                m_idx = int(ym.split("-")[1]) - 1
+                m_label = month_names[m_idx] if 0 <= m_idx < 12 else ym
+            except Exception:
+                m_label = ym
+            vals = monthly_buckets[ym]
             trend.append({
-                "month": m,
-                "AWS": round(provider_totals["AWS"] * f),
-                "Azure": round(provider_totals["Azure"] * f),
-                "GCP": round(provider_totals["GCP"] * f)
+                "month": m_label,
+                "monthKey": ym,
+                "AWS": round(vals["AWS"], 2),
+                "Azure": round(vals["Azure"], 2),
+                "GCP": round(vals["GCP"], 2),
             })
+
+        daily_trend = [
+            {
+                "date": d_str,
+                "AWS": round(vals["AWS"], 2),
+                "Azure": round(vals["Azure"], 2),
+                "GCP": round(vals["GCP"], 2),
+            }
+            for d_str, vals in sorted(daily_buckets.items())
+        ]
 
         spec = DATASET_REGISTRY.get(active_dataset_id, {
             "id": active_dataset_id,
-            "name": "Cloud Multi-Cloud Fleet",
+            "name": "Multi-Cloud",
             "domain": "Enterprise Cloud",
-            "description": "Multi-Cloud Fleet"
+            "description": "Multi-Cloud"
         })
 
         # 7. Executive Summary (100% real MongoDB aggregations)
@@ -603,11 +683,12 @@ class AnalyticsService:
         anomalies_sorted = sorted(anomalies_map.values(), key=lambda x: x["spikeMultiplier"], reverse=True)
 
         from datetime import datetime, timezone
-        last_synced_iso = (
-            latest_sync_dt.isoformat()
-            if latest_sync_dt is not None
-            else datetime.now(timezone.utc).isoformat()
-        )
+        if latest_sync_dt is not None:
+            if latest_sync_dt.tzinfo is None:
+                latest_sync_dt = latest_sync_dt.replace(tzinfo=timezone.utc)
+            last_synced_iso = latest_sync_dt.isoformat()
+        else:
+            last_synced_iso = datetime.now(timezone.utc).isoformat()
 
         executive_summary = {
             "totalMonthlySpend": round(total_fleet_spend, 2),
@@ -640,6 +721,7 @@ class AnalyticsService:
             "providerMeta": provider_meta,
             "services": services_formatted,
             "trend": trend,
+            "dailyTrend": daily_trend,
             "unused": unused_services,
             "resources": underutilized,
             "recommendations": recommendations,
