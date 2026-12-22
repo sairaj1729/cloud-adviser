@@ -321,4 +321,256 @@ export async function apiUpdateAIRecommendationStatus(resourceId: string, newSta
   });
 }
 
+// Disaster Recovery API Methods (/api/dr)
+export type DRBusinessService = {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string;
+  infrastructure_type: 'cloud' | 'on_premises' | 'hybrid';
+  provider?: string | null;
+  business_impact: 'low' | 'medium' | 'high' | 'critical';
+  revenue_contribution_hourly: number;
+  dependencies: string[];
+  rto_hours: number;
+  expected_restoration_hours: number;
+  estimated_restoration_cost: number;
+  backup_arrangement: string;
+  has_backup_replica: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DRScenario = {
+  id: string;
+  user_id: string;
+  name: string;
+  disaster_type: string;
+  location: string;
+  description: string;
+  incident_start_time: string;
+  status: 'active' | 'monitoring' | 'contained' | 'resolved';
+  affected_service_ids: string[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type DRAssessment = {
+  id: string;
+  scenario_id: string;
+  service_id: string;
+  user_id: string;
+  damage_severity: 'none' | 'minor' | 'moderate' | 'severe' | 'catastrophic';
+  availability: 'operational' | 'degraded' | 'down';
+  backup_availability: 'available' | 'partial' | 'unavailable';
+  updated_restoration_hours?: number | null;
+  updated_restoration_cost?: number | null;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DRFactorScore = {
+  factor: string;
+  score: number;
+  weight: number;
+  weighted_contribution: number;
+  reason: string;
+};
+
+export type DRRecoveryRecommendation = {
+  id: string;
+  scenario_id: string;
+  service_id: string;
+  service_name: string;
+  user_id: string;
+  recovery_sequence: number;
+  priority_category: 'Critical' | 'High' | 'Medium' | 'Low';
+  priority_score: number;
+  factor_scores: DRFactorScore[];
+  priority_explanation: string;
+  dependencies: string[];
+  dependency_names: string[];
+  blocked_by_dependencies: boolean;
+  estimated_restoration_hours: number;
+  rto_hours: number;
+  rto_breach_risk: boolean;
+  estimated_restoration_cost: number;
+  backup_info: string;
+  backup_availability: string;
+  temporary_alternatives: string[];
+  ai_evaluation?: {
+    provider_used: string;
+    model_used: string;
+    overall_strategy?: string;
+    guidance?: {
+      sequence_rationale?: string;
+      continuity_workaround?: string;
+      replica_note?: string;
+    };
+    advisory_only?: boolean;
+    evaluated_at?: string;
+  } | null;
+  decision_status: 'pending' | 'approved' | 'rejected';
+  decision_notes?: string | null;
+  decided_by?: { user_id?: string; email?: string; name?: string } | null;
+  decided_at?: string | null;
+  tracking_only: boolean;
+  is_historical: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DROverview = {
+  total_services: number;
+  affected_services: number;
+  critical_services: number;
+  active_scenarios: number;
+  latest_recommendations: DRRecoveryRecommendation[];
+  weights_config: Record<string, number>;
+};
+
+export type DRBulkImportError = {
+  index: number;
+  name?: string | null;
+  status: 'duplicate' | 'failed';
+  reasons: string[];
+};
+
+export type DRBulkImportSummary = {
+  total_received: number;
+  imported_count: number;
+  skipped_duplicates: number;
+  failed_count: number;
+  imported_services: DRBusinessService[];
+  errors: DRBulkImportError[];
+};
+
+export async function apiGetDROverview() {
+  return request<DROverview>('/dr/overview');
+}
+
+export async function apiListDRServices() {
+  return request<DRBusinessService[]>('/dr/services');
+}
+
+export async function apiCreateDRService(payload: Omit<DRBusinessService, 'id' | 'user_id' | 'created_at' | 'updated_at'>) {
+  return request<DRBusinessService>('/dr/services', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiUpdateDRService(serviceId: string, payload: Partial<Omit<DRBusinessService, 'id' | 'user_id' | 'created_at' | 'updated_at'>>) {
+  return request<DRBusinessService>(`/dr/services/${serviceId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiDeleteDRService(serviceId: string) {
+  return request<{ status: string; service_id: string }>(`/dr/services/${serviceId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function apiImportDRServices(file: File): Promise<DRBulkImportSummary> {
+  const token = getStoredToken();
+  const formData = new FormData();
+  formData.append('file', file);
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const response = await fetch(`${API_BASE_URL}/dr/services/import`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+    throw new Error(errorData.detail || `Import failed with status ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function apiListDRScenarios() {
+  return request<DRScenario[]>('/dr/scenarios');
+}
+
+export async function apiCreateDRScenario(payload: {
+  name: string;
+  disaster_type: string;
+  location: string;
+  description: string;
+  incident_start_time?: string;
+  status: 'active' | 'monitoring' | 'contained' | 'resolved';
+  affected_service_ids: string[];
+}) {
+  return request<DRScenario>('/dr/scenarios', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiUpdateDRScenario(
+  scenarioId: string,
+  payload: Partial<{
+    name: string;
+    disaster_type: string;
+    location: string;
+    description: string;
+    status: 'active' | 'monitoring' | 'contained' | 'resolved';
+    affected_service_ids: string[];
+  }>
+) {
+  return request<DRScenario>(`/dr/scenarios/${scenarioId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiListDRAssessments(scenarioId: string) {
+  return request<DRAssessment[]>(`/dr/scenarios/${scenarioId}/assessments`);
+}
+
+export async function apiUpsertDRAssessment(scenarioId: string, payload: {
+  service_id: string;
+  damage_severity: 'none' | 'minor' | 'moderate' | 'severe' | 'catastrophic';
+  availability: 'operational' | 'degraded' | 'down';
+  backup_availability: 'available' | 'partial' | 'unavailable';
+  updated_restoration_hours?: number | null;
+  updated_restoration_cost?: number | null;
+  notes: string;
+}) {
+  return request<DRAssessment>(`/dr/scenarios/${scenarioId}/assessments`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiListDRRecommendations(scenarioId?: string) {
+  const q = scenarioId ? `?scenario_id=${encodeURIComponent(scenarioId)}` : '';
+  return request<DRRecoveryRecommendation[]>(`/dr/recommendations${q}`);
+}
+
+export async function apiEvaluateDRWithAI(scenarioId: string) {
+  return request<{
+    scenario_id: string;
+    provider_used: string;
+    model_used: string;
+    overall_strategy?: string;
+    recommendations: DRRecoveryRecommendation[];
+  }>(`/dr/scenarios/${scenarioId}/ai-evaluate`, {
+    method: 'POST',
+  });
+}
+
+export async function apiDecideDRRecommendation(recommendationId: string, decision: 'approved' | 'rejected', notes?: string) {
+  return request<DRRecoveryRecommendation>(`/dr/recommendations/${recommendationId}/decision`, {
+    method: 'PATCH',
+    body: JSON.stringify({ decision, notes }),
+  });
+}
+
 

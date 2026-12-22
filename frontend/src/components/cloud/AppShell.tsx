@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Activity, Bell, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Cloud, Database, Gauge, Landmark, LayoutDashboard, Lightbulb, Menu, MoreHorizontal, RefreshCw, Search, ShieldCheck, ShoppingBag, Sparkles, Store, UserRound, Wallet, X } from 'lucide-react';
+import { Activity, Bell, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Cloud, Database, Gauge, Landmark, LayoutDashboard, Lightbulb, Menu, MoreHorizontal, RefreshCw, Search, ShieldAlert, ShieldCheck, ShoppingBag, Sparkles, Store, UserRound, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -47,6 +47,7 @@ const links = [
   {label:'Utilization', to:'/low-utilization', icon:Gauge},
   {label:'Recommendations', to:'/recommendations', icon:Lightbulb},
   {label:'AI Recommendations', to:'/ai-recommendations', icon:Sparkles},
+  {label:'Disaster Recovery', to:'/disaster-recovery', icon:ShieldAlert},
   {label:'Account', to:'/account', icon:UserRound},
 ] as const;
 
@@ -57,6 +58,7 @@ const pageDescriptions: Record<string,string> = {
   '/low-utilization':'Monitor CPU & memory utilization across all usage levels.',
   '/recommendations':'Clear next steps to reduce cloud spend.',
   '/ai-recommendations':'AI-powered rightsizing, instance changes, and ready-to-run CLI commands.',
+  '/disaster-recovery':'Business service registry, disaster impact assessment, and dependency-aware recovery sequencing.',
   '/account':'Your workspace and cloud connections.'
 };
 
@@ -84,7 +86,7 @@ function SideNav({collapsed, onNavigate}: {collapsed:boolean; onNavigate?:()=>vo
           to={to}
           onClick={onNavigate}
           aria-label={label}
-          className={cn('nav-link group',path===to && 'nav-link-active', i===6 && 'mt-5 border-t border-border pt-6 rounded-none')}
+          className={cn('nav-link group',path===to && 'nav-link-active', label==='Account' && 'mt-5 border-t border-border pt-6 rounded-none')}
           title={collapsed?label:undefined}
         >
           <Icon size={18} strokeWidth={1.8} className="shrink-0"/>
