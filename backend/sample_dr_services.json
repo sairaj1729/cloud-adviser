@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Customer Website",
+    "description": "Synthetic public e-commerce storefront serving customer browsing and checkout.",
+    "infrastructure_type": "cloud",
+    "provider": "AWS",
+    "business_impact": "critical",
+    "revenue_contribution_hourly": 8500.0,
+    "dependencies": ["Inventory Management", "Payment Gateway"],
+    "rto_hours": 2.0,
+    "expected_restoration_hours": 1.5,
+    "estimated_restoration_cost": 1200.0,
+    "backup_arrangement": "Multi-AZ deployment with automated AMI snapshots in us-east-1",
+    "has_backup_replica": true
+  },
+  {
+    "name": "Inventory Management",
+    "description": "Synthetic core stock tracking database and catalog API.",
+    "infrastructure_type": "cloud",
+    "provider": "Azure",
+    "business_impact": "critical",
+    "revenue_contribution_hourly": 11000.0,
+    "dependencies": [],
+    "rto_hours": 1.0,
+    "expected_restoration_hours": 1.0,
+    "estimated_restoration_cost": 2500.0,
+    "backup_arrangement": "Geo-redundant Azure SQL read replica in westus2",
+    "has_backup_replica": true
+  },
+  {
+    "name": "Payment Gateway",
+    "description": "Synthetic payment authorization and settlement microservice.",
+    "infrastructure_type": "cloud",
+    "provider": "GCP",
+    "business_impact": "critical",
+    "revenue_contribution_hourly": 12500.0,
+    "dependencies": ["Inventory Management"],
+    "rto_hours": 1.0,
+    "expected_restoration_hours": 1.25,
+    "estimated_restoration_cost": 1800.0,
+    "backup_arrangement": "Active-passive Cloud Run failover with Cloud SQL replica",
+    "has_backup_replica": true
+  },
+  {
+    "name": "Call Center",
+    "description": "Synthetic on-premises customer support telephony and CRM portal.",
+    "infrastructure_type": "on_premises",
+    "provider": null,
+    "business_impact": "medium",
+    "revenue_contribution_hourly": 900.0,
+    "dependencies": ["Customer Website"],
+    "rto_hours": 8.0,
+    "expected_restoration_hours": 6.0,
+    "estimated_restoration_cost": 650.0,
+    "backup_arrangement": "Daily nightly tape/NAS backup stored off-site",
+    "has_backup_replica": false
+  }
+]

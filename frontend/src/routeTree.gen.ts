@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AiRecommendationsRouteImport } from './routes/ai-recommendations'
 import { Route as CostUsageRouteImport } from './routes/cost-usage'
+import { Route as DisasterRecoveryRouteImport } from './routes/disaster-recovery'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LowUtilizationRouteImport } from './routes/low-utilization'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
@@ -37,6 +38,11 @@ const AiRecommendationsRoute = AiRecommendationsRouteImport.update({
 const CostUsageRoute = CostUsageRouteImport.update({
   id: '/cost-usage',
   path: '/cost-usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisasterRecoveryRoute = DisasterRecoveryRouteImport.update({
+  id: '/disaster-recovery',
+  path: '/disaster-recovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/ai-recommendations': typeof AiRecommendationsRoute
   '/cost-usage': typeof CostUsageRoute
+  '/disaster-recovery': typeof DisasterRecoveryRoute
   '/login': typeof LoginRoute
   '/low-utilization': typeof LowUtilizationRoute
   '/recommendations': typeof RecommendationsRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/ai-recommendations': typeof AiRecommendationsRoute
   '/cost-usage': typeof CostUsageRoute
+  '/disaster-recovery': typeof DisasterRecoveryRoute
   '/login': typeof LoginRoute
   '/low-utilization': typeof LowUtilizationRoute
   '/recommendations': typeof RecommendationsRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/ai-recommendations': typeof AiRecommendationsRoute
   '/cost-usage': typeof CostUsageRoute
+  '/disaster-recovery': typeof DisasterRecoveryRoute
   '/login': typeof LoginRoute
   '/low-utilization': typeof LowUtilizationRoute
   '/recommendations': typeof RecommendationsRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/ai-recommendations'
     | '/cost-usage'
+    | '/disaster-recovery'
     | '/login'
     | '/low-utilization'
     | '/recommendations'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/ai-recommendations'
     | '/cost-usage'
+    | '/disaster-recovery'
     | '/login'
     | '/low-utilization'
     | '/recommendations'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/ai-recommendations'
     | '/cost-usage'
+    | '/disaster-recovery'
     | '/login'
     | '/low-utilization'
     | '/recommendations'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AiRecommendationsRoute: typeof AiRecommendationsRoute
   CostUsageRoute: typeof CostUsageRoute
+  DisasterRecoveryRoute: typeof DisasterRecoveryRoute
   LoginRoute: typeof LoginRoute
   LowUtilizationRoute: typeof LowUtilizationRoute
   RecommendationsRoute: typeof RecommendationsRoute
@@ -175,6 +188,13 @@ declare module '@tanstack/react-router' {
       path: '/cost-usage'
       fullPath: '/cost-usage'
       preLoaderRoute: typeof CostUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disaster-recovery': {
+      id: '/disaster-recovery'
+      path: '/disaster-recovery'
+      fullPath: '/disaster-recovery'
+      preLoaderRoute: typeof DisasterRecoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AiRecommendationsRoute: AiRecommendationsRoute,
   CostUsageRoute: CostUsageRoute,
+  DisasterRecoveryRoute: DisasterRecoveryRoute,
   LoginRoute: LoginRoute,
   LowUtilizationRoute: LowUtilizationRoute,
   RecommendationsRoute: RecommendationsRoute,

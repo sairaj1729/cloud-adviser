@@ -1,6 +1,6 @@
 import logging
 from collections import defaultdict
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.rule_engine.engine import RuleEngine
 from app.services.dataset_service import DatasetService, DATASET_REGISTRY

@@ -124,6 +124,17 @@ async def create_db_indexes():
         )
         await db.daily_telemetry.create_index([("user_id", 1), ("date", 1)])
         await db.daily_telemetry.create_index([("user_id", 1), ("provider", 1), ("date", 1)])
+
+        # Disaster Recovery collections
+        await db.business_services.create_index([("user_id", 1), ("name", 1)])
+        await db.disaster_scenarios.create_index([("user_id", 1), ("status", 1)])
+        await db.disaster_assessments.create_index(
+            [("user_id", 1), ("scenario_id", 1), ("service_id", 1)],
+            unique=True,
+        )
+        await db.recovery_recommendations.create_index(
+            [("user_id", 1), ("scenario_id", 1), ("is_historical", 1), ("recovery_sequence", 1)]
+        )
     except Exception as e:
         logger.warning(f"Index creation skipped/failed: {e}")
 
